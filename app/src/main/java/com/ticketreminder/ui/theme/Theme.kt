@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,20 +31,12 @@ fun AppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val darkTheme = isSystemInDarkTheme()
 
-    // Dynamic color schemes (API 31+) with brand seed fallback
-    val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (darkTheme) {
-            dynamicDarkColorScheme(context)
-        } else {
-            dynamicLightColorScheme(context)
-        }
+    // Use tonal palette from BrandSeed for all versions to guarantee brand color.
+    // Note: Current Material3 version doesn't support seed parameter in dynamicColorScheme.
+    val colorScheme = if (darkTheme) {
+        darkColorScheme(BrandSeed)
     } else {
-        // Fallback for Android < 12: Material 3 tonal palettes from seed
-        if (darkTheme) {
-            androidx.compose.material3.darkColorScheme(BrandSeed)
-        } else {
-            androidx.compose.material3.lightColorScheme(BrandSeed)
-        }
+        lightColorScheme(BrandSeed)
     }
 
     MaterialTheme(

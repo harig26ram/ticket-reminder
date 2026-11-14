@@ -2,11 +2,17 @@ package com.ticketreminder.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performGesture
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeLeft
 import com.ticketreminder.data.Route
 import com.ticketreminder.core.TravelClass
 import com.ticketreminder.ui.routes.RoutesScreen
 import java.time.LocalTime
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -15,6 +21,7 @@ import org.junit.Test
  * Uses createComposeRule (Robolectric-compatible).
  * Injects 2 fake Route rows and verifies:
  * - Both cards visible with correct train numbers
+ * - Swipe-to-dismiss invokes onDeleteRoute with correct route ID
  */
 class RoutesScreenTest {
 
@@ -80,5 +87,45 @@ class RoutesScreenTest {
         composeRule.onNodeWithText("NDLS").assertExists()
         composeRule.onNodeWithText("MAS").assertExists()
         composeRule.onNodeWithText("CBE").assertExists()
+    }
+
+    @Test
+    fun routesScreen_swipeToDismiss_invokesOnDeleteRouteWithCorrectRoute() {
+        val deletedRouteIdRef = AtomicReference<Long?>()
+
+        composeRule.setContent {
+            androidx.compose.material3.MaterialTheme {
+                RoutesScreen(
+                    routes = fakeRoutes,
+                    onAddRoute = {},
+                    onEditRoute = {},
+                    onNewTrip = {},
+                    onDeleteRoute = { routeId ->
+                        deletedRouteIdRef.set(routeId)
+                    },
+                )
+            }
+        }
+
+        // Disable animations for reliable test
+        composeRule.mainClock.autoAdvance = true
+
+        // Find the first route card by train number and perform swipe-to-dismiss
+        // Swipe from right to left (end-to-start) on the card containing "12951"
+        val cardNode = composeRule.onNodeWithText("12951")
+        cardNode.assertExists()
+
+        // Perform swipe gesture on the card (swipe left to dismiss)
+        cardNode.performGesture {
+            swipeLeft()
+        }
+
+        // Advance clock to allow dismissal animation to complete
+        composeRule.mainClock.advanceTimeBy(1_000_000_000L) // 1 second in nanoseconds
+
+        // Verify onDeleteRoute was called with the correct route ID
+        val deletedRouteId = deletedRouteIdRef.get()
+        assertTrue("onDeleteRoute should have been called", deletedRouteId != null)
+        assertEquals("Deleted route ID should match first route", 1L, deletedRouteId!!)
     }
 }
