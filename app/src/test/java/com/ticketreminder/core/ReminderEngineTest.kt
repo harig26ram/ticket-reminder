@@ -14,15 +14,15 @@ class ReminderEngineTest {
 
     private fun clockAt(date: String, time: String) = fixedClock(date, time, ist)
 
-    private fun draft(trainNumber: String, dep: String, cls: TravelClass, tatkal: Boolean) =
-        RouteDraft(trainNumber, "Test $trainNumber", LocalTime.parse(dep), cls, tatkal)
+    private fun draft(trainNumber: String, dep: String, arr: String, cls: TravelClass, tatkal: Boolean) =
+        RouteDraft(trainNumber, "Test $trainNumber", "", "", LocalTime.parse(dep), LocalTime.parse(arr), cls, tatkal)
 
     @Test
     fun `arp alert fires at 09_00 on D-61`() {
         // Journey 2026-03-21: ARP booking opens 60 days before the journey, excluding
         // the journey date, i.e. 2026-01-20 at 08:00 IST. The "tomorrow" alert fires
         // at 09:00 on D-61 = 2026-01-19, and is PENDING relative to the 2026-01-01 clock.
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 3, 21), clockAt("2026-01-01", "10:00"))
         val arp = rems.first { it.type == ReminderType.ARP }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 9, 0, 0, 0, ist), arp.fireAt)
@@ -33,7 +33,7 @@ class ReminderEngineTest {
     fun `booking alert fires at 07_55 on D-60`() {
         // Booking morning: booking opens 2026-01-20 at 08:00 IST (D-60 of the
         // 2026-03-21 journey); the alert fires 5 minutes earlier at 07:55, PENDING.
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 3, 21), clockAt("2026-01-01", "10:00"))
         val booking = rems.first { it.type == ReminderType.BOOKING }
         assertEquals(ZonedDateTime.of(2026, 1, 20, 7, 55, 0, 0, ist), booking.fireAt)
@@ -43,7 +43,7 @@ class ReminderEngineTest {
     @Test
     fun `tatkal AC alert 09_00 on D-1`() {
         // AC tatkal opens 1 day before journey at 10:00 AM; alert 1 hour before → 09:00 on D-1.
-        val route = draft("12009", "06:10", TravelClass.THREE_TIER, tatkal = true)
+        val route = draft("12009", "06:10", "08:35", TravelClass.THREE_TIER, tatkal = true)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         val tatkal = rems.first { it.type == ReminderType.TATKAL }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 9, 0, 0, 0, ist), tatkal.fireAt)
@@ -53,7 +53,7 @@ class ReminderEngineTest {
     @Test
     fun `tatkal non-AC alert 10_00 on D-1`() {
         // Non-AC tatkal opens 1 day before journey at 11:00 AM; alert 1 hour before → 10:00 on D-1.
-        val route = draft("12009", "06:10", TravelClass.SLEEPER, tatkal = true)
+        val route = draft("12009", "06:10", "08:35", TravelClass.SLEEPER, tatkal = true)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         val tatkal = rems.first { it.type == ReminderType.TATKAL }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 10, 0, 0, 0, ist), tatkal.fireAt)
@@ -62,7 +62,7 @@ class ReminderEngineTest {
 
     @Test
     fun `tatkal omitted when disabled`() {
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         assertEquals(listOf(ReminderType.ARP, ReminderType.BOOKING, ReminderType.CHART), rems.map { it.type })
     }
@@ -70,7 +70,7 @@ class ReminderEngineTest {
     @Test
     fun `chart 10h before for 15_00 departure`() {
         // Departures >= 14:00 prepare the chart 10 h before: 15:00 dep → 05:00 same day.
-        val route = draft("12009", "15:00", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "15:00", "05:00", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         val chart = rems.first { it.type == ReminderType.CHART }
         assertEquals(ZonedDateTime.of(2026, 1, 20, 5, 0, 0, 0, ist), chart.fireAt)
@@ -79,7 +79,7 @@ class ReminderEngineTest {
     @Test
     fun `chart 10h before for 04_30 departure`() {
         // Departures < 05:00 also use the 10 h rule: 04:30 dep → 18:30 the previous day.
-        val route = draft("12009", "04:30", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "04:30", "18:30", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         val chart = rems.first { it.type == ReminderType.CHART }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 18, 30, 0, 0, ist), chart.fireAt)
@@ -88,7 +88,7 @@ class ReminderEngineTest {
     @Test
     fun `chart 20_00 previous night for 09_00 departure`() {
         // Departures in [05:00, 14:00) prepare the chart the previous night at 20:00.
-        val route = draft("12009", "09:00", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "09:00", "20:00", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-01", "10:00"))
         val chart = rems.first { it.type == ReminderType.CHART }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 20, 0, 0, 0, ist), chart.fireAt)
@@ -98,7 +98,7 @@ class ReminderEngineTest {
     fun `leap year D-61`() {
         // Verified arithmetic: 2028-03-01 minus 61 days = 2027-12-31 (the 61-day
         // span crosses leap day, 2028-02-29); booking morning (D-60) is 2028-01-01.
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2028, 3, 1), clockAt("2027-12-01", "10:00"))
         val arp = rems.first { it.type == ReminderType.ARP }
         assertEquals(ZonedDateTime.of(2027, 12, 31, 9, 0, 0, 0, ist), arp.fireAt)
@@ -112,7 +112,7 @@ class ReminderEngineTest {
         // Clock 2026-01-21 09:00 is after every fire time of a 2026-01-20 journey
         // (ARP 2025-11-20, booking 2025-11-21, tatkal 2026-01-19, chart 2026-01-19
         // 20:00) — all four are emitted with SKIPPED, never fired late.
-        val route = draft("12009", "06:10", TravelClass.SLEEPER, tatkal = true)
+        val route = draft("12009", "06:10", "08:35", TravelClass.SLEEPER, tatkal = true)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-21", "09:00"))
         assertEquals(4, rems.size)
         assertTrue(rems.all { it.state == AlertState.SKIPPED })
@@ -124,7 +124,7 @@ class ReminderEngineTest {
         // an Asia/Kolkata ZonedDateTime and tatkal remains PENDING (2026-01-19 is
         // after 2026-01-01 in any zone).
         val paris = ZoneId.of("Europe/Paris")
-        val route = draft("12009", "06:10", TravelClass.THREE_TIER, tatkal = true)
+        val route = draft("12009", "06:10", "08:35", TravelClass.THREE_TIER, tatkal = true)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), fixedClock("2026-01-01", "10:00", paris))
         assertTrue(rems.all { it.fireAt.zone == ist })
         val tatkal = rems.first { it.type == ReminderType.TATKAL }
@@ -134,7 +134,7 @@ class ReminderEngineTest {
 
     @Test
     fun `reminder titles and bodies interpolate train and date`() {
-        val route = draft("12009", "06:10", TravelClass.THREE_TIER, tatkal = true)
+        val route = draft("12009", "06:10", "08:35", TravelClass.THREE_TIER, tatkal = true)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2025-06-01", "10:00"))
 
         val arp = rems.first { it.type == ReminderType.ARP }
@@ -162,7 +162,7 @@ class ReminderEngineTest {
     fun `schedulerTestCase_pastJourney_nonAcNoTatkal_allSkipped`() {
         // Mirrors SchedulerTest.schedule_skippedReminders_neverAlarmed_stateStaysSkipped
         // Journey: 2026-01-20, Clock: 2026-01-21 10:00, Departure: 06:10, Class: CHAIR_CAR, Tatkal: false
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-21", "10:00"))
         assertEquals(3, rems.size)
         assertTrue(rems.all { it.state == AlertState.SKIPPED })
@@ -173,7 +173,7 @@ class ReminderEngineTest {
         // Mirrors SchedulerTest.schedule_mixedPendingAndSkipped_onlyPendingAlarmed
         // Journey: 2026-01-20, Clock: 2026-01-19 10:00, Departure: 06:10, Class: CHAIR_CAR, Tatkal: false
         // ARP and BOOKING are past (Nov 2025), CHART is future (2026-01-19 20:00)
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-19", "10:00"))
         assertEquals(3, rems.size)
         val arp = rems.first { it.type == ReminderType.ARP }
@@ -187,7 +187,7 @@ class ReminderEngineTest {
     @Test
     fun `reminder exactly at clock now is PENDING not SKIPPED`() {
         // Skip rule is strict: fireAt < now → SKIPPED; fireAt == now → still PENDING.
-        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val rems = ReminderEngine.compute(route, LocalDate.of(2026, 3, 21), clockAt("2026-01-19", "09:00"))
         val arp = rems.first { it.type == ReminderType.ARP }
         assertEquals(ZonedDateTime.of(2026, 1, 19, 9, 0, 0, 0, ist), arp.fireAt)

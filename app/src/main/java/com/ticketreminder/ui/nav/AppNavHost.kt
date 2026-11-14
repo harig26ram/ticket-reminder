@@ -15,19 +15,36 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NoteAdd
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.School
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.ticketreminder.core.Clock
+import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.Route
+import com.ticketreminder.datasource.TrainDataSource
+import com.ticketreminder.scheduling.ExactAlarmScheduler
+import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.ui.editor.RouteEditorScreen
+import com.ticketreminder.ui.newtrip.NewTripScreen
 import com.ticketreminder.ui.routes.RoutesScreen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * AppNavHost — Navigation host with all six routes registered:
@@ -44,24 +61,34 @@ import com.ticketreminder.ui.routes.RoutesScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavHost(
-    onAddRoute: () -> Unit,
-    onEditRoute: (Long) -> Unit,
-    onNewTrip: (Long) -> Unit,
-    onDeleteRoute: (Long) -> Unit,
-    routesList: List<Route>,
+    container: AppContainer,
 ) {
     val navController = rememberNavController()
     val startDestination = "routes"
+    val scope = rememberCoroutineScope()
+
+    // Access required dependencies from container
+    val catalogSource: TrainDataSource = container.catalogSource
+    val scheduler: ExactAlarmScheduler = container.exactAlarmScheduler
+    val clock: Clock = container.clock
+    val appDao = container.database.appDao()
+
+    // Observe routes from DAO
+    val routes by appDao.observeRoutes().collectAsStateWithLifecycle(initialValue = emptyList())
 
     NavHost(navController, startDestination) {
         // routes — main screen (start destination)
         composable("routes") {
             RoutesScreen(
-                routes = routesList,
-                onAddRoute = onAddRoute,
-                onEditRoute = onEditRoute,
-                onNewTrip = onNewTrip,
-                onDeleteRoute = onDeleteRoute,
+                routes = routes,
+                onAddRoute = { navController.navigate("routeEditor?routeId=0") },
+                onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
+                onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
+                onDeleteRoute = { routeId ->
+                    scope.launch(Dispatchers.IO) {
+                        appDao.deleteRoute(routeId)
+                    }
+                },
             )
         }
 
@@ -71,9 +98,30 @@ fun AppNavHost(
             arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
         ) { backStackEntry ->
             val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
-            PlaceholderScreen(
-                title = if (routeId > 0) "Edit Route ($routeId)" else "New Route",
-                icon = Icons.Default.Edit,
+            val editingRouteId = if (routeId > 0) routeId else null
+
+            // If editing, load the route
+            var routeToEdit by remember { mutableStateOf<Route?>(null) }
+            LaunchedEffect(routeId) {
+                if (routeId > 0) {
+                    scope.launch(Dispatchers.IO) {
+                        val route = appDao.routeById(routeId)
+                        routeToEdit = route
+                    }
+                }
+            }
+
+            RouteEditorScreen(
+                routeId = editingRouteId,
+                onSaved = {
+                    // Navigate back after save
+                    navController.popBackStack()
+                },
+                onBack = {
+                    navController.popBackStack()
+                },
+                catalogSource = catalogSource,
+                appDao = appDao,
             )
         }
 
@@ -83,9 +131,17 @@ fun AppNavHost(
             arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
         ) { backStackEntry ->
             val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
-            PlaceholderScreen(
-                title = "New Trip for Route $routeId",
-                icon = Icons.Default.NoteAdd,
+
+            NewTripScreen(
+                routeId = routeId,
+                onSaved = { tripId ->
+                    // Navigate to trip detail after save
+                    navController.navigate("tripDetail/$tripId")
+                },
+                routes = routes,
+                appDao = appDao,
+                scheduler = scheduler,
+                clock = clock,
             )
         }
 

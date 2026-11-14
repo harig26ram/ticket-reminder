@@ -307,7 +307,10 @@ class ExactAlarmScheduler(
         val route = appDao.routeById(trip.routeId) ?: return RouteDraft(
             trainNumber = "UNKNOWN",
             name = "Unknown Train",
+            fromStationCode = "",
+            toStationCode = "",
             departureTime = java.time.LocalTime.of(0, 0),
+            arrivalTime = java.time.LocalTime.of(0, 0),
             travelClass = com.ticketreminder.core.TravelClass.SECOND_SITTING,
             tatkalEnabled = false,
             routeId = trip.routeId,
@@ -316,7 +319,10 @@ class ExactAlarmScheduler(
         return RouteDraft(
             trainNumber = route.trainNumber,
             name = route.name,
+            fromStationCode = route.fromStationCode,
+            toStationCode = route.toStationCode,
             departureTime = route.departureTime,
+            arrivalTime = route.arrivalTime,
             travelClass = route.travelClass,
             tatkalEnabled = route.tatkalEnabled,
             routeId = route.id,

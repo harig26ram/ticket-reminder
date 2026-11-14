@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
+import com.ticketreminder.datasource.BundledCatalogSource
+import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
 import java.time.ZonedDateTime
@@ -43,6 +45,12 @@ class AppContainer(context: Context) {
 
     /** Permission gate for SCHEDULE_EXACT_ALARM. */
     val permissionGate: PermissionGate = PermissionGate.DEFAULT
+
+    /** Train data source backed by bundled catalog. */
+    val catalogSource: TrainDataSource = BundledCatalogSource(
+        catalogDao = database.catalogDao(),
+        scheduleDao = database.scheduleDao(),
+    )
 
     init {
         // Catalog pre-population happens once, post-open, in the background:

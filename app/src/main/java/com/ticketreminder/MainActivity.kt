@@ -31,21 +31,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AppTheme {
-                // Observe routes from DAO and pass to nav host
-                val routes by container.database.appDao().observeRoutes()
-                    .collectAsStateWithLifecycle(initialValue = emptyList())
-
-                AppNavHost(
-                    onAddRoute = { /* TODO: navigate to route editor */ },
-                    onEditRoute = { routeId -> /* TODO: navigate to route editor with routeId */ },
-                    onNewTrip = { routeId -> /* TODO: navigate to new trip with routeId */ },
-                    onDeleteRoute = { routeId ->
-                        lifecycleScope.launch {
-                            container.database.appDao().deleteRoute(routeId)
-                        }
-                    },
-                    routesList = routes,
-                )
+                AppNavHost(container = container)
             }
         }
     }

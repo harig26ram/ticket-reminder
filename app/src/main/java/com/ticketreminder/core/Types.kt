@@ -54,7 +54,10 @@ data class Reminder(
 data class RouteDraft(
     val trainNumber: String,
     val name: String,
+    val fromStationCode: String = "",
+    val toStationCode: String = "",
     val departureTime: LocalTime,
+    val arrivalTime: LocalTime,
     val travelClass: TravelClass,
     val tatkalEnabled: Boolean,
     val routeId: Long = 0L,
