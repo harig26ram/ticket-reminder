@@ -1,8 +1,12 @@
 package com.ticketreminder.ui.editor
 
 import android.app.TimePickerDialog
-import androidx.compose.animation.AnimatedVisibility
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +75,11 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.width
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 
 /**
  * RouteEditorScreen — create or edit a route with catalog autocomplete.
@@ -77,7 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * Fields:
  * - Train search (debounced 300ms → BundledCatalogSource.searchTrains, top-8 dropdown)
  * - Name (auto-suggested "{fromCode}-{toCode} {name}" if untouched)
- * - Departure/arrival time pickers (M3 TimePickerDialog)
+ * - Departure/arrival time pickers (platform TimePickerDialog with M3 styling)
  * - Class chips (TravelClass, single-select)
  * - Tatkal toggle
  * - Save validates: trainNumber non-empty, dep < arr (overnight not supported), at least one class
@@ -92,6 +102,7 @@ fun RouteEditorScreen(
     appDao: AppDao,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
 
     // --- Form state ---
@@ -112,22 +123,19 @@ fun RouteEditorScreen(
     var isSearching by remember { mutableStateOf(false) }
     var showDropdown by remember { mutableStateOf(false) }
 
-    // Debounced search
-    val debouncedQuery: String by remember {
-        derivedStateOf { searchQuery }
-    }
-
-    // Trigger search with 300ms debounce
-    LaunchedEffect(debouncedQuery) {
-        if (debouncedQuery.isBlank()) {
+    // Debounced search using LaunchedEffect with key cancellation
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isBlank()) {
             searchResults = emptyList()
             isSearching = false
+            showDropdown = false
             return@LaunchedEffect
         }
         isSearching = true
+        showDropdown = true
         try {
-            delay(300) // debounce
-            val result = catalogSource.searchTrains(debouncedQuery)
+            delay(300) // debounce - LaunchedEffect key change cancels previous
+            val result = catalogSource.searchTrains(searchQuery)
             searchResults = result.getOrElse { emptyList() }.take(8)
         } catch (e: Exception) {
             searchResults = emptyList()
@@ -191,7 +199,7 @@ fun RouteEditorScreen(
         }
     }
 
-    // --- Time pickers ---
+    // --- Time pickers (platform TimePickerDialog) ---
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
     fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
@@ -231,14 +239,17 @@ fun RouteEditorScreen(
         title = { Text(if (routeId != null) "Edit Route" else "New Route") },
         navigationIcon = {
             Icon(Icons.Default.Close, contentDescription = "Back", modifier = Modifier
-                .fillMaxSize()
-                .clickable { onBack() }
-                .padding(16.dp)
+                    .fillMaxSize()
+                    .clickable { onBack() }
+                    .padding(16.dp)
             )
         },
         actions = {
             TextButton(
-                onClick = { onSaveClick() },
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    onSaveClick()
+                },
                 enabled = isValid,
                 modifier = Modifier.padding(end = 16.dp),
             ) {
@@ -292,93 +303,114 @@ fun RouteEditorScreen(
                 }
             }
 
-            // Dropdown results
-            AnimatedVisibility(
-                visible = showDropdown && searchResults.isNotEmpty(),
-                enter = androidx.compose.animation.fadeIn(
-                    animationSpec = tween(
-                        durationMillis = MotionMedium,
-                        easing = MotionEasing,
-                    ),
-                ) + androidx.compose.animation.slideInVertically(
-                    initialOffsetY = { -it },
-                    animationSpec = tween(
-                        durationMillis = MotionMedium,
-                        easing = MotionEasing,
-                    ),
-                ),
-                exit = androidx.compose.animation.fadeOut(
-                    animationSpec = tween(
-                        durationMillis = MotionMedium,
-                        easing = MotionEasing,
-                    ),
-                ) + androidx.compose.animation.slideOutVertically(
-                    targetOffsetY = { -it },
-                    animationSpec = tween(
-                        durationMillis = MotionMedium,
-                        easing = MotionEasing,
-                    ),
-                ),
-            ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                ) {
-                    LazyColumn(
+            // Dropdown results - AnimatedContent crossfade with skeleton shimmer while searching
+            AnimatedContent(
+                targetState = if (showDropdown && searchResults.isNotEmpty()) searchResults else emptyList<TrainSummary>(),
+                transitionSpec = {
+                    val isEnter = (targetState as List<*>).isNotEmpty()
+                    val enter: EnterTransition = if (isEnter) {
+                        fadeIn(animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)) +
+                            slideInVertically(
+                                initialOffsetY = { -it }, animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)
+                            )
+                    } else {
+                        fadeIn(animationSpec = tween(durationMillis = 0)) // No enter animation when exiting
+                    }
+                    val exit: ExitTransition = if (isEnter) {
+                        fadeOut(animationSpec = tween(durationMillis = 0)) // No exit animation when entering
+                    } else {
+                        fadeOut(animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)) +
+                            slideOutVertically(
+                                targetOffsetY = { -it }, animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)
+                            )
+                    }
+                    ContentTransform(enter, exit)
+                },
+            ) { results ->
+                if (results.isNotEmpty()) {
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(300.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                            .padding(top = 4.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     ) {
-                        items(searchResults) { train ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
-                                    .clickable {
-                                        trainNumber = train.num
-                                        trainName = train.name
-                                        fromCode = train.fromCode
-                                        toCode = train.toCode
-                                        searchQuery = "${train.num} ${train.name}"
-                                        showDropdown = false
-                                        // Auto-suggest name if not touched
-                                        if (!nameTouched) {
-                                            name = suggestedName
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(300.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                        ) {
+                            items(results) { train ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                        .clickable {
+                                            trainNumber = train.num
+                                            trainName = train.name
+                                            fromCode = train.fromCode
+                                            toCode = train.toCode
+                                            searchQuery = "${train.num} ${train.name}"
+                                            showDropdown = false
+                                            // Auto-suggest name if not touched
+                                            if (!nameTouched) {
+                                                name = suggestedName
+                                            }
                                         }
-                                    }
-                                    .background(MaterialTheme.colorScheme.surface),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Default.Train,
-                                    contentDescription = "Train",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp).padding(end = 12.dp),
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        .background(MaterialTheme.colorScheme.surface),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "${train.num} \u2014 ${train.name}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                    Icon(
+                                        Icons.Default.Train,
+                                        contentDescription = "Train",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp).padding(end = 12.dp),
                                     )
-                                    Text(
-                                        text = "${train.fromCode} \u2192 ${train.toCode}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "${train.num} \u2014 ${train.name}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${train.fromCode} \u2192 ${train.toCode}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp),
+                            }
+                        }
+                    }
+                } else if (isSearching) {
+                    // Skeleton shimmer while searching
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .padding(vertical = 8.dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            shape = RoundedCornerShape(8.dp),
+                                        ),
                                 )
                             }
                         }

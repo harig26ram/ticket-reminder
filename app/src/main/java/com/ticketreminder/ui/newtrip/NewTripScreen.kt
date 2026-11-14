@@ -1,6 +1,7 @@
 package com.ticketreminder.ui.newtrip
 
 import android.app.DatePickerDialog
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +73,7 @@ import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderType
 import com.ticketreminder.core.RouteDraft
 import com.ticketreminder.core.ReminderEngine
+import com.ticketreminder.core.IST
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import com.ticketreminder.scheduling.ExactAlarmScheduler
@@ -98,6 +101,7 @@ fun NewTripScreen(
     clock: Clock,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
 
     // Convert routes to drafts for the carousel
@@ -131,9 +135,9 @@ fun NewTripScreen(
         ReminderType.CHART to Icons.Default.Edit,
     )
 
-    // Date picker dialog
+    // Date picker dialog with minDate = today (IST) to prevent past date selection
     fun showDatePicker() {
-        DatePickerDialog(
+        val picker = DatePickerDialog(
             context,
             { _, year, month, day ->
                 journeyDate = LocalDate.of(year, month + 1, day)
@@ -141,7 +145,11 @@ fun NewTripScreen(
             journeyDate.year,
             journeyDate.monthValue - 1,
             journeyDate.dayOfMonth
-        ).show()
+        )
+        // Set minDate to today (IST) to prevent past date selection
+        val todayMillis = LocalDate.now(IST).atStartOfDay(IST).toInstant().toEpochMilli()
+        picker.datePicker.minDate = todayMillis
+        picker.show()
     }
 
     // Save action
@@ -155,7 +163,7 @@ fun NewTripScreen(
                 createdAt = clock.now.toInstant(),
             )
             val tripId = appDao.insertTrip(trip)
-            
+
             // Schedule reminders
             val remindersToSchedule = ReminderEngine.compute(
                 route = selectedRoute,
@@ -163,7 +171,7 @@ fun NewTripScreen(
                 clock = clock,
             )
             scheduler.schedule(tripId, remindersToSchedule)
-            
+
             onSaved(tripId)
         }
     }
@@ -172,14 +180,17 @@ fun NewTripScreen(
         title = { Text("New Trip") },
         navigationIcon = {
             Icon(Icons.Default.ArrowBack, contentDescription = "Back", modifier = Modifier
-                .fillMaxSize()
-                .clickable { /* navigate back */ }
-                .padding(16.dp)
+                    .fillMaxSize()
+                    .clickable { /* navigate back */ }
+                    .padding(16.dp)
             )
         },
         actions = {
             TextButton(
-                onClick = { onSaveClick() },
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    onSaveClick()
+                },
                 enabled = !allSkipped,
                 modifier = Modifier.padding(end = 16.dp),
             ) {
@@ -255,10 +266,10 @@ fun NewTripScreen(
             }
         }
 
-        // Date in past helper
+        // Date in past helper (lowercase)
         if (dateInPastHelper) {
             Text(
-                text = "This date is in the past",
+                text = "this date is in the past",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -324,7 +335,10 @@ fun NewTripScreen(
             horizontalArrangement = Arrangement.End,
         ) {
             FloatingActionButton(
-                onClick = { onSaveClick() },
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    onSaveClick()
+                },
                 containerColor = if (!allSkipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                 contentColor = if (!allSkipped) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
             ) {
@@ -341,7 +355,7 @@ fun RouteCarouselItem(
     onClick: () -> Unit,
 ) {
     val badgeColor = travelClassBadgeColor(route.travelClass)
-    
+
     Card(
         modifier = Modifier
             .width(280.dp)
@@ -484,7 +498,7 @@ fun ReminderTimelineCard(
 ) {
     val isSkipped = reminder.state == AlertState.SKIPPED
     val icon = reminderIcons[reminder.type] ?: Icons.Default.Schedule
-    
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = if (isSkipped) {
@@ -508,7 +522,7 @@ fun ReminderTimelineCard(
                 modifier = Modifier.size(32.dp),
                 tint = if (isSkipped) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary,
             )
-            
+
             // Type and time
             Column(
                 modifier = Modifier.weight(1f),
@@ -532,7 +546,7 @@ fun ReminderTimelineCard(
                     )
                 }
             }
-            
+
             // State badge
             Box(
                 modifier = Modifier
