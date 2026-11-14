@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
+import com.ticketreminder.scheduling.ExactAlarmScheduler
+import com.ticketreminder.scheduling.PermissionGate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +15,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Manual DI container. Constructed once per application process (wired by
- * later tasks); owns the [AppDatabase] and the injected [Clock] pinned to IST.
+ * later tasks); owns the [AppDatabase], the injected [Clock] pinned to IST,
+ * the [ExactAlarmScheduler], and the [PermissionGate].
  */
 class AppContainer(context: Context) {
 
@@ -28,6 +31,18 @@ class AppContainer(context: Context) {
     val clock: Clock = object : Clock {
         override val now: ZonedDateTime get() = ZonedDateTime.now(IST)
     }
+
+    /** Scheduler for exact alarms with WorkManager fallback. */
+    val exactAlarmScheduler: ExactAlarmScheduler = ExactAlarmScheduler(
+        context = appContext,
+        appDao = database.appDao(),
+        appDatabase = database,
+        permissionGate = PermissionGate.DEFAULT,
+        clock = clock,
+    )
+
+    /** Permission gate for SCHEDULE_EXACT_ALARM. */
+    val permissionGate: PermissionGate = PermissionGate.DEFAULT
 
     init {
         // Catalog pre-population happens once, post-open, in the background:

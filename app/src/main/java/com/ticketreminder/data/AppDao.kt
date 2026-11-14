@@ -22,6 +22,9 @@ interface AppDao {
     @Query("SELECT * FROM routes WHERE id = :id")
     suspend fun routeById(id: Long): Route?
 
+    @Upsert
+    suspend fun upsertTrip(trip: Trip)
+
     @Insert
     suspend fun insertTrip(trip: Trip): Long
 

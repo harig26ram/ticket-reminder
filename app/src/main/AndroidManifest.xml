@@ -28,6 +28,26 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- AlarmReceiver: handles exact alarm triggers and notification actions -->
+        <receiver
+            android:name=".scheduling.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.ticketreminder.scheduling.ALARM_FIRED" />
+                <action android:name="com.ticketreminder.scheduling.SNOOZE" />
+                <action android:name="com.ticketreminder.scheduling.DISMISS" />
+            </intent-filter>
+        </receiver>
+
+        <!-- BootReceiver: re-schedules all pending alarms on boot -->
+        <receiver
+            android:name=".scheduling.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

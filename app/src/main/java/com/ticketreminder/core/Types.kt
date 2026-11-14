@@ -24,7 +24,7 @@ enum class TravelClass(val isAc: Boolean, val code: String) {
 }
 
 /** Lifecycle of a single alert. [SKIPPED] reminders are never fired late. */
-enum class AlertState { PENDING, SKIPPED }
+enum class AlertState { PENDING, SCHEDULED, FIRED, SKIPPED }
 
 /**
  * Reminder kinds in scheduler priority order; the ordinal is load-bearing for

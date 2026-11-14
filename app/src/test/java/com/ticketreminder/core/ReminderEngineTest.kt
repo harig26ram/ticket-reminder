@@ -159,6 +159,32 @@ class ReminderEngineTest {
     // --- Extra edge-case tests (beyond the required 12) ---
 
     @Test
+    fun `schedulerTestCase_pastJourney_nonAcNoTatkal_allSkipped`() {
+        // Mirrors SchedulerTest.schedule_skippedReminders_neverAlarmed_stateStaysSkipped
+        // Journey: 2026-01-20, Clock: 2026-01-21 10:00, Departure: 06:10, Class: CHAIR_CAR, Tatkal: false
+        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-21", "10:00"))
+        assertEquals(3, rems.size)
+        assertTrue(rems.all { it.state == AlertState.SKIPPED })
+    }
+
+    @Test
+    fun `schedulerTestCase_mixedPastFuture_chartPending`() {
+        // Mirrors SchedulerTest.schedule_mixedPendingAndSkipped_onlyPendingAlarmed
+        // Journey: 2026-01-20, Clock: 2026-01-19 10:00, Departure: 06:10, Class: CHAIR_CAR, Tatkal: false
+        // ARP and BOOKING are past (Nov 2025), CHART is future (2026-01-19 20:00)
+        val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
+        val rems = ReminderEngine.compute(route, LocalDate.of(2026, 1, 20), clockAt("2026-01-19", "10:00"))
+        assertEquals(3, rems.size)
+        val arp = rems.first { it.type == ReminderType.ARP }
+        val booking = rems.first { it.type == ReminderType.BOOKING }
+        val chart = rems.first { it.type == ReminderType.CHART }
+        assertEquals(AlertState.SKIPPED, arp.state)
+        assertEquals(AlertState.SKIPPED, booking.state)
+        assertEquals(AlertState.PENDING, chart.state)
+    }
+
+    @Test
     fun `reminder exactly at clock now is PENDING not SKIPPED`() {
         // Skip rule is strict: fireAt < now → SKIPPED; fireAt == now → still PENDING.
         val route = draft("12009", "06:10", TravelClass.CHAIR_CAR, tatkal = false)
