@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Full backup (Android < 12) rules. Nothing is excluded yet.
+  TODO(future task): exclude the Room database and any credential-bearing
+  preferences from device backups if needed.
+-->
+<full-backup-content />

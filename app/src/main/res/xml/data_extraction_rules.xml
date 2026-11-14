@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Data extraction rules (Android 12+). Nothing is excluded yet.
+  TODO(future task): exclude the Room database and any credential-bearing
+  preferences from cloud backups / device-to-device transfer if needed.
+-->
+<data-extraction-rules>
+    <cloud-backup />
+    <device-transfer />
+</data-extraction-rules>
