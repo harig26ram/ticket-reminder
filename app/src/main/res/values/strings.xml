@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ticket Reminder</string>
+    <string name="tatkal_label">Tatkal</string>
+    <string name="no_routes_empty_state">No routes yet — add one</string>
+    <string name="add_route_content_desc">Add route</string>
+    <string name="delete_content_desc">Delete</string>
 </resources>

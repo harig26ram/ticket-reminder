@@ -7,7 +7,7 @@ kotlin = "2.4.21"
 ksp = "2.3.14"
 composeBom = "2026.06.01"
 activityCompose = "1.13.0"
-navigationCompose = "2.10.2"
+navigationCompose = "2.9.0"
 # 2.11.0 requires compileSdk 37 — pinned to the newest release that builds
 # against compileSdk 36 (see task-1-report.md).
 lifecycle = "2.10.0"

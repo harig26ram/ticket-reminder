@@ -62,10 +62,13 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.androidx.navigation.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // Room data layer (Task 3).
@@ -85,4 +88,9 @@ dependencies {
     testImplementation(libs.kotlinx.serialization.json)
     // WorkManager testing support
     testImplementation("androidx.work:work-testing:2.12.0")
+
+    // Compose UI test
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.8.2")
+    androidTestImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }
