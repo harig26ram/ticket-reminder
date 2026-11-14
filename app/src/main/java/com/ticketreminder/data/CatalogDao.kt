@@ -9,14 +9,18 @@ import androidx.room.Query
 @Dao
 interface CatalogDao {
 
-    /** Name substring + number substring, number-prefixed first. */
+    /**
+     * Number-prefix match (e.g. "12" -> 12009) OR name substring,
+     * case-insensitive (SQLite LIKE is ASCII-folded), escaped wildcards,
+     * ordered by number, capped at 8.
+     */
     @Query(
         """
         SELECT * FROM train_summary
-        WHERE name LIKE '%' || :q || '%'
-           OR num LIKE '%' || :q || '%'
+        WHERE num LIKE :q || '%' ESCAPE '\'
+           OR name LIKE '%' || :q || '%' ESCAPE '\'
         ORDER BY num
-        LIMIT 30
+        LIMIT 8
         """,
     )
     suspend fun searchTrains(q: String): List<TrainSummary>
