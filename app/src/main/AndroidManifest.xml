@@ -29,16 +29,11 @@
             </intent-filter>
         </activity>
 
-        <!-- AlarmReceiver: handles exact alarm triggers and notification actions -->
+        <!-- AlarmReceiver: handles exact alarm triggers and notification actions.
+             No intent-filter needed — intents are delivered explicitly via PendingIntent. -->
         <receiver
             android:name=".scheduling.AlarmReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.ticketreminder.scheduling.ALARM_FIRED" />
-                <action android:name="com.ticketreminder.scheduling.SNOOZE" />
-                <action android:name="com.ticketreminder.scheduling.DISMISS" />
-            </intent-filter>
-        </receiver>
+            android:exported="false" />
 
         <!-- BootReceiver: re-schedules all pending alarms on boot -->
         <receiver

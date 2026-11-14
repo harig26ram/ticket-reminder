@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.room.Room
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.WorkManager
 import com.ticketreminder.core.AlertState
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
@@ -18,6 +19,7 @@ import com.ticketreminder.data.Trip
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.After
 import org.junit.Before
@@ -446,5 +448,68 @@ class SchedulerTest {
             intent?.getIntExtra(Notifications.EXTRA_REMINDER_TYPE, -1) == ReminderType.CHART.ordinal
         }
         assertThat("Only CHART alarm should remain", matched, equalTo(true))
+    }
+
+    @Test
+    fun `schedule_permissionDenied_noExactAlarms_workManagerEnqueued_isDegradedTrue`() = runBlocking {
+        val tripId = insertTestTrip()
+
+        val clock = fixedClock("2026-01-01", "10:00", IST)
+
+        // Custom PermissionGate that denies exact alarms
+        val denyPermissionGate = object : PermissionGate {
+            override fun canScheduleExact(context: Context): Boolean = false
+        }
+
+        val scheduler = ExactAlarmScheduler(
+            context = RuntimeEnvironment.getApplication().applicationContext,
+            appDao = dao,
+            appDatabase = db,
+            permissionGate = denyPermissionGate,
+            clock = clock,
+        )
+
+        val routeDraft = com.ticketreminder.core.RouteDraft(
+            trainNumber = "12009",
+            name = "Test Express",
+            departureTime = LocalTime.of(6, 10),
+            travelClass = com.ticketreminder.core.TravelClass.CHAIR_CAR,
+            tatkalEnabled = false,
+            routeId = dao.observeTrip(tripId).first()!!.routeId,
+        )
+        val reminders = com.ticketreminder.core.ReminderEngine.compute(
+            route = routeDraft,
+            journeyDate = LocalDate.parse("2026-03-21"),
+            clock = clock,
+        )
+
+        // Should have 3 reminders (ARP, BOOKING, CHART), all PENDING
+        assertThat(reminders.size, equalTo(3))
+        assertThat(reminders.count { it.state == AlertState.PENDING }, equalTo(3))
+
+        // Schedule with permission denied
+        scheduler.schedule(tripId, reminders)
+
+        // Verify 0 exact alarms registered
+        val scheduledAlarms = shadowAlarmManager.getScheduledAlarms()
+        assertThat(scheduledAlarms.size, equalTo(0))
+
+        // Verify WorkManager work enqueued for all 3 reminders
+        val workManager = WorkManager.getInstance(RuntimeEnvironment.getApplication().applicationContext)
+        for (reminder in reminders) {
+            val workName = ReminderWorker.uniqueWorkName(tripId, reminder.type)
+            val workInfo = workManager.getWorkInfosForUniqueWork(workName).get()
+            assertThat("WorkManager work for ${reminder.type} should be enqueued", workInfo.isNotEmpty(), `is`(true))
+            assertThat("Work should be ENQUEUED or RUNNING", workInfo[0].state.isFinished, `is`(false))
+        }
+
+        // Verify DB states flipped to SCHEDULED (even in degraded mode)
+        val trip = dao.observeTrip(tripId).first()!!
+        assertThat(trip.arpState, equalTo(AlertState.SCHEDULED))
+        assertThat(trip.bookingState, equalTo(AlertState.SCHEDULED))
+        assertThat(trip.chartState, equalTo(AlertState.SCHEDULED))
+
+        // isDegraded should be true
+        assertThat(scheduler.isDegraded, equalTo(true))
     }
 }
