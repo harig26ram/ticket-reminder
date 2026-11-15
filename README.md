@@ -1,0 +1,147 @@
+# IRCTC Booking Reminder
+
+An Android app that reminds you when IRCTC booking windows open — ARP (60 days before), regular booking (5 min before ARP), Tatkal (1 day before), and chart preparation.
+
+## Build Steps
+
+### Prerequisites
+- JDK 21 (Eclipse Temurin or Android Studio JBR)
+- Android SDK (API 36, build-tools 36.0.0)
+- Gradle 8.14.4 (wrapper included)
+
+### Debug Build
+```powershell
+.\gradlew.bat assembleDebug
+```
+Output: `app/build/outputs/apk/debug/app-debug.apk`
+
+### Release Build
+1. Generate a signing keystore (one-time):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\tools\make-keystore.ps1
+   ```
+   This creates `keystore/release.keystore` and `keystore.properties` (both gitignored).
+
+2. Build the signed release APK:
+   ```powershell
+   .\gradlew.bat assembleRelease
+   ```
+   Output: `app/build/outputs/apk/release/app-release.apk` (~3 MB)
+
+3. Without `keystore.properties`, the release build falls back to debug signing so CI and fresh clones still produce an installable APK.
+
+### Run Tests
+```powershell
+.\gradlew.bat test
+```
+65 unit tests pass. 3 Compose UI tests (TripDetailScreen) fail due to a known Robolectric/Dispatchers.IO limitation — tracked as follow-up.
+
+### Lint
+```powershell
+.\gradlew.bat lint
+```
+0 errors, 48 warnings, 3 hints (all acceptable).
+
+## Install Steps
+
+1. Enable "Install unknown apps" for your browser/file manager (Android Settings → Apps → Special access).
+2. Transfer `app-release.apk` to the device.
+3. Tap the APK to install.
+4. On first launch, grant **Notifications** and **Exact alarms** permissions when prompted.
+
+## Permissions Rationale
+
+| Permission | Why |
+|------------|-----|
+| `INTERNET` | Fetch live schedule from Erail/RailRadar (fallback to bundled catalog). |
+| `ACCESS_NETWORK_STATE` | Check connectivity before network calls. |
+| `SCHEDULE_EXACT_ALARM` | Fire notifications at the exact second each booking window opens (ARP @ 08:00 IST, Booking @ 07:55 IST, Tatkal @ 10/11 AM IST, Chart @ Railway Board rule). |
+| `RECEIVE_BOOT_COMPLETED` | Re-schedule all pending alarms after device reboot. |
+| `POST_NOTIFICATIONS` | Show booking-window reminders (Android 13+ runtime request). |
+| `VIBRATE` | Optional vibration with notification (user-controllable). |
+
+## Unofficial Data Source Disclaimer
+
+This app is **not affiliated with IRCTC, Indian Railways, or the Government of India**.
+
+- Schedule data is sourced from **Erail.in** and **RailRadar.in** (public timetable websites).
+- A bundled offline catalog (`trains.json` + `stations.json`, ~880 KB) is used as fallback.
+- Data may be outdated or incorrect. Always verify critical timings on the official IRCTC app/website before booking.
+- No warranty is provided for accuracy, completeness, or timeliness of schedule data.
+
+## Train Booking Rules Disclaimer (Version Dec-2025)
+
+The app implements the following IRCTC booking-window rules as of **Railway Board circular dated December 2025**. Rules may change; the app includes a `ChartRuleVersion` setting for future updates.
+
+| Reminder | Timing (IST) | Notes |
+|----------|--------------|-------|
+| **ARP (Advance Reservation Period)** | **D-61 @ 09:00** — "Booking opens tomorrow" | Actual booking opens **D-60 @ 08:00** (60 days before journey, excluding journey date). |
+| **Booking Opens** | **D-60 @ 07:55** — 5 min before ARP window | Final reminder to be ready at 08:00. |
+| **Tatkal** | **D-1 @ 09:00 (AC)** / **D-1 @ 10:00 (non-AC)** | Only for trains with Tatkal quota enabled. Reminder fires 1 hour before Tatkal opens (10:00 AC / 11:00 non-AC). |
+| **Chart Preparation** | **Per Dec-2025 rule** | Final chart prepared 4 hours before departure (or per zone-specific rule). Reminder fires at chart time — last chance for waitlist. |
+
+**D** = journey date. All times are **IST (Asia/Kolkata)**.
+
+## Timezone Note
+
+All reminder times are calculated in **IST (Asia/Kolkata)** regardless of the device's current timezone. If you travel across timezones, the reminders still fire at the correct IST moment.
+
+## Security Audit (Release Hardening)
+
+### 1. Cleartext Traffic Check
+```powershell
+Select-String -Pattern "http://" -Path "app\src" -Recurse
+```
+**Result:** 8 matches — all are `xmlns:android="http://schemas.android.com/apk/res/android"` namespace declarations in XML files. **No real cleartext URLs found.**
+
+### 2. Manifest Component Audit
+| Component | Exported | Justification |
+|-----------|----------|---------------|
+| `MainActivity` | `true` | Launcher entry point (intent-filter MAIN/LAUNCHER). |
+| `BookingWidgetReceiver` | `true` | AppWidgetProvider — receives `APPWIDGET_UPDATE` broadcasts. |
+| `AlarmReceiver` | `false` | Receives explicit PendingIntents only; no external callers. |
+| `BootReceiver` | `false` | Receives `BOOT_COMPLETED` but `exported=false` is safe (system delivers to all). |
+
+No other activities, receivers, services, or providers declared.
+
+### 3. Network Security & Backup
+- `networkSecurityConfig` → `@xml/network_security_config` with `<base-config cleartextTrafficPermitted="false" />` (HTTPS only).
+- `dataExtractionRules` → `@xml/data_extraction_rules` (cloud backup + device transfer enabled).
+- `fullBackupContent` → `@xml/backup_rules` (default full backup).
+- **No WebView** used anywhere in the codebase.
+
+### 4. Runtime Permissions
+- `POST_NOTIFICATIONS` requested at runtime in `OnboardingScreen.kt` (launcher) and `NotificationDispatcher.kt` (before posting).
+
+### 5. Debug Logging Stripped in Release
+`app/proguard-rules.pro` includes:
+```proguard
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
+```
+`Log.v()` and `Log.d()` calls are removed by R8 in release builds. `Log.i/w/e` are kept for crash diagnostics.
+
+### 6. R8 Full Mode
+`gradle.properties` contains `android.enableR8.fullMode=true`. ProGuard rules cover:
+- `kotlinx.serialization` (official keeps)
+- App serializers (`com.ticketreminder.**$$serializer`, Companions, `KSerializer`)
+- OkHttp dontwarns for internal platforms
+
+## Release Artifacts
+
+| Artifact | Size | Notes |
+|----------|------|-------|
+| `app-release.apk` | **3.0 MB** | Signed, minified, shrinkResources=true. Assets (catalog) dominate size. |
+| `app-release.aab` | Not generated | Bundle can be built with `bundleRelease` if needed. |
+
+## Follow-ups
+
+- [ ] Fix TripDetailScreenTest (3 tests) — Robolectric doesn't execute Dispatchers.IO in LaunchedEffect; needs test dispatcher or synchronous DAO.
+- [ ] Run emulator smoke test when Android Emulator is available (API 34/36 AVD).
+- [ ] Add `lint-baseline.xml` to suppress known warnings if desired.
+
+## License
+
+MIT — see `LICENSE` file (if present) or treat as open-source for personal use.

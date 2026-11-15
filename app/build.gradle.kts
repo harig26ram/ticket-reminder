@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -11,6 +13,16 @@ android {
     namespace = "com.ticketreminder"
     compileSdk = 36
 
+    // Release signing credentials live in keystore.properties at the repo root
+    // (gitignored; generated via tools/make-keystore.ps1). When the file is
+    // absent — CI, fresh clones — the release build falls back to the debug
+    // signing config so it still produces an installable APK.
+    val keystoreProperties = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val keystorePresent = keystoreProperties.getProperty("storeFile") != null
+
     defaultConfig {
         applicationId = "com.ticketreminder"
         minSdk = 26
@@ -19,10 +31,26 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePresent) {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Release signing config is added in Task 11; for now the unsigned
-            // release falls back to debug signing so it stays installable.
+            // Signed with keystore.properties when present, else debug signing
+            // so the build stays reproducible on machines without the keystore.
+            signingConfig = if (keystorePresent) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

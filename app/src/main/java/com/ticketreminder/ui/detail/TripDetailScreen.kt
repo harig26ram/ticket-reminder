@@ -154,13 +154,13 @@ fun TripDetailScreen(
     }
 
     // Derived countdown strings that update every tick
-    val countdownStrings = derivedStateOf {
+    val countdownStrings = remember { derivedStateOf {
         // Read tick.value to trigger recomputation every second
         tick.value
         mergedReminders.map { reminder ->
             formatCountdown(reminder.fireAt, clock.now)
         }
-    }
+    } }
 
     // Formatters
     val dateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy 'at' h:mm a", Locale.US)

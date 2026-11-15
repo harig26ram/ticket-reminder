@@ -9,3 +9,9 @@ local.properties
 .cxx/
 .externalNativeBuild/
 captures/
+
+# Release signing material — NEVER commit (see tools/make-keystore.ps1).
+keystore.properties
+keystore/
+*.jks
+*.keystore
