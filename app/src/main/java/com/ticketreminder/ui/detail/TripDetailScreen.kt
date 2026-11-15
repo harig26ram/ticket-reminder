@@ -1,0 +1,603 @@
+package com.ticketreminder.ui.detail
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsRailway
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.HourglassFull
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ticketreminder.core.AlertState
+import com.ticketreminder.core.Clock
+import com.ticketreminder.core.IST
+import com.ticketreminder.core.Reminder
+import com.ticketreminder.core.ReminderEngine
+import com.ticketreminder.core.ReminderType
+import com.ticketreminder.core.RouteDraft
+import com.ticketreminder.data.AppDao
+import com.ticketreminder.data.Route
+import com.ticketreminder.data.Trip
+import com.ticketreminder.ui.toDraft
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.StaggerDelay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/**
+ * TripDetailScreen — vertical timeline of the 4 reminders for a trip.
+ *
+ * Shows: type icon, formatted fireAt (IST), live countdown ("opens in 2h 14m"
+ * ticked every second; past ones show "passed"), state badge from DB
+ * (PENDING/SCHEDULED/FIRED/SKIPPED — FIRED dimmed + checkmark, SKIPPED dimmed
+ * + explanation), primary button "Open IRCTC" (deep link from Reminder).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TripDetailScreen(
+    tripId: Long,
+    onBack: () -> Unit,
+    appDao: AppDao,
+    clock: Clock,
+) {
+    val context = LocalContext.current
+
+    // Observe trip from DAO
+    val trip = appDao.observeTrip(tripId).collectAsStateWithLifecycle(initialValue = null)
+
+    // Load route for the trip
+    val route = remember { mutableStateOf<Route?>(null) }
+    LaunchedEffect(trip.value?.routeId) {
+        trip.value?.let { t ->
+            CoroutineScope(Dispatchers.IO).launch {
+                val r = appDao.routeById(t.routeId)
+                route.value = r
+            }
+        }
+    }
+
+    // Compute reminders via engine when we have trip and route
+    val reminders = remember(trip.value, route.value, clock) {
+        if (trip.value != null && route.value != null) {
+            ReminderEngine.compute(
+                route = route.value!!.toDraft(),
+                journeyDate = trip.value!!.journeyDate,
+                clock = clock,
+            )
+        } else {
+            emptyList()
+        }
+    }
+
+    // Merge engine reminders with DB states
+    val mergedReminders = remember(reminders, trip.value) {
+        trip.value?.let { t ->
+            reminders.map { reminder ->
+                val dbState = when (reminder.type) {
+                    ReminderType.ARP -> t.arpState
+                    ReminderType.BOOKING -> t.bookingState
+                    ReminderType.TATKAL -> t.tatkalState
+                    ReminderType.CHART -> t.chartState
+                }
+                reminder.copy(state = dbState)
+            }
+        } ?: emptyList()
+    }
+
+    // Countdown ticker — ticks every second via LaunchedEffect
+    val tick = remember { mutableStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            try {
+                kotlinx.coroutines.delay(1000)
+                tick.value++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Ignore other exceptions, continue ticking
+            }
+        }
+    }
+
+    // Derived countdown strings that update every tick
+    val countdownStrings = derivedStateOf {
+        // Read tick.value to trigger recomputation every second
+        tick.value
+        mergedReminders.map { reminder ->
+            formatCountdown(reminder.fireAt, clock.now)
+        }
+    }
+
+    // Formatters
+    val dateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy 'at' h:mm a", Locale.US)
+    val timeOnlyFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+    // Icons for reminder types
+    val reminderIcons = mapOf(
+        ReminderType.ARP to Icons.Default.Schedule,
+        ReminderType.BOOKING to Icons.Default.HourglassFull,
+        ReminderType.TATKAL to Icons.Default.HourglassEmpty,
+        ReminderType.CHART to Icons.Default.DirectionsRailway,
+    )
+
+    val reminderLabels = mapOf(
+        ReminderType.ARP to "Advance Reservation",
+        ReminderType.BOOKING to "Booking Opens",
+        ReminderType.TATKAL to "Tatkal Opens",
+        ReminderType.CHART to "Chart Preparation",
+    )
+
+    val reminderExplanations = mapOf(
+        ReminderType.ARP to "Booking window opens 60 days before journey",
+        ReminderType.BOOKING to "Final booking window — 5 min before opening",
+        ReminderType.TATKAL to "Tatkal quota opens 1 day before journey",
+        ReminderType.CHART to "Final chart preparation before departure",
+    )
+
+    // Early return if trip is null
+    if (trip.value == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Trip not found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+
+    val currentTrip = trip.value!!
+    val currentRoute = route.value
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        // Top App Bar
+        TopAppBar(
+            title = {
+                Text(
+                    text = "${currentTrip.journeyDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US))}",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            navigationIcon = {
+                Icon(
+                    Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onBack() }
+                        .padding(16.dp),
+                )
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        )
+
+        // Timeline
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(mergedReminders) { reminder ->
+                val idx = mergedReminders.indexOf(reminder)
+                val countdown = countdownStrings.value[idx]
+                val icon = reminderIcons[reminder.type] ?: Icons.Default.Schedule
+                val label = reminderLabels[reminder.type] ?: reminder.type.name
+                val explanation = reminderExplanations[reminder.type] ?: ""
+
+                TripDetailCard(
+                    reminder = reminder,
+                    countdown = countdown,
+                    icon = icon,
+                    label = label,
+                    explanation = explanation,
+                    dateTimeFormatter = dateTimeFormatter,
+                    timeOnlyFormatter = timeOnlyFormatter,
+                    onOpenIrctc = { openIrctc(context, reminder.deepLink) },
+                    clock = clock,
+                )
+            }
+
+            // Journey summary card at the bottom
+            item {
+                currentRoute?.let { r ->
+                    JourneySummaryCard(route = r)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TripDetailCard(
+    reminder: Reminder,
+    countdown: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    explanation: String,
+    dateTimeFormatter: DateTimeFormatter,
+    timeOnlyFormatter: DateTimeFormatter,
+    onOpenIrctc: () -> Unit,
+    clock: Clock,
+) {
+    val isPast = reminder.fireAt < clock.now
+    val isFired = reminder.state == AlertState.FIRED
+    val isSkipped = reminder.state == AlertState.SKIPPED
+    val isDimmed = isFired || isSkipped
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = if (isDimmed) {
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        } else {
+            CardDefaults.cardColors()
+        },
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Header: icon + type label + state badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(24.dp),
+                        tint = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                        color = if (isDimmed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = reminder.fireAt.format(dateTimeFormatter),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                // State badge
+                StateBadge(state = reminder.state, isSkipped = isSkipped)
+            }
+
+            // Countdown line
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (isPast) Icons.Default.Info else Icons.Default.Schedule,
+                    contentDescription = if (isPast) "Passed" else "Countdown",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = if (isPast) "passed" else "opens in $countdown",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = if (isPast || isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            // Explanation for SKIPPED
+            if (isSkipped) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = "Skipped info",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                    )
+                    Text(
+                        text = "Skipped — $explanation (time passed)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                    )
+                }
+            }
+
+            // Open IRCTC button
+            Button(
+                onClick = onOpenIrctc,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                enabled = !isDimmed,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (!isDimmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    contentColor = if (!isDimmed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.OpenInBrowser, contentDescription = "Open", modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open IRCTC", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StateBadge(state: AlertState, isSkipped: Boolean) {
+    val backgroundColor: Color
+    val textColor: Color
+    val text: String
+    when (state) {
+        AlertState.PENDING -> {
+            backgroundColor = MaterialTheme.colorScheme.primaryContainer
+            textColor = MaterialTheme.colorScheme.onPrimaryContainer
+            text = "PENDING"
+        }
+        AlertState.SCHEDULED -> {
+            backgroundColor = MaterialTheme.colorScheme.secondaryContainer
+            textColor = MaterialTheme.colorScheme.onSecondaryContainer
+            text = "SCHEDULED"
+        }
+        AlertState.FIRED -> {
+            backgroundColor = MaterialTheme.colorScheme.tertiaryContainer
+            textColor = MaterialTheme.colorScheme.onTertiaryContainer
+            text = "FIRED"
+        }
+        AlertState.SKIPPED -> {
+            backgroundColor = MaterialTheme.colorScheme.errorContainer
+            textColor = MaterialTheme.colorScheme.onErrorContainer
+            text = "SKIPPED"
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .background(
+                color = backgroundColor,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state == AlertState.FIRED) {
+                Icon(Icons.Default.CheckCircle, contentDescription = "Fired", modifier = Modifier.size(12.dp), tint = textColor)
+            } else if (isSkipped) {
+                Icon(Icons.Default.Close, contentDescription = "Skipped", modifier = Modifier.size(12.dp), tint = textColor)
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = textColor,
+            )
+        }
+    }
+}
+
+@Composable
+fun JourneySummaryCard(route: Route) {
+    val badgeColor = travelClassBadgeColor(route.travelClass)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Train badge line
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = route.trainNumber,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+                Text(
+                    text = route.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            // FROM → TO
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = route.fromStationCode,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = "to",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = route.toStationCode,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                // Travel class badge
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .background(
+                            color = badgeColor,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = route.travelClass.code,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                    )
+                }
+                if (route.tatkalEnabled) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Tatkal",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun travelClassBadgeColor(travelClass: com.ticketreminder.core.TravelClass): Color {
+    return when (travelClass) {
+        com.ticketreminder.core.TravelClass.ANUBHOG -> Color(0xFF6A1B9A)
+        com.ticketreminder.core.TravelClass.FIRST -> Color(0xFF6A1B9A)
+        com.ticketreminder.core.TravelClass.TWO_TIER -> Color(0xFF1565C0)
+        com.ticketreminder.core.TravelClass.THREE_TIER -> Color(0xFF00695C)
+        com.ticketreminder.core.TravelClass.SLEEPER -> Color(0xFF2E7D32)
+        com.ticketreminder.core.TravelClass.SECOND_SITTING -> Color(0xFF424242)
+        com.ticketreminder.core.TravelClass.CHAIR_CAR -> Color(0xFFF57F17)
+        com.ticketreminder.core.TravelClass.EXEC_CHAIR -> Color(0xFF6A1B9A)
+    }
+}
+
+private fun formatCountdown(fireAt: ZonedDateTime, now: ZonedDateTime): String {
+    if (fireAt <= now) return "0s"
+    val diffMillis = fireAt.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()
+    val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
+    val hours = TimeUnit.MILLISECONDS.toHours(diffMillis) % 24
+    val minutes = TimeUnit.MILLISECONDS.toMinutes(diffMillis) % 60
+    val seconds = TimeUnit.MILLISECONDS.toSeconds(diffMillis) % 60
+
+    return buildString {
+        if (days > 0) append("$days d ")
+        if (hours > 0 || days > 0) append("${hours}h ")
+        append("${minutes}m ${seconds}s")
+    }
+}
+
+private fun openIrctc(context: Context, deepLink: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+}

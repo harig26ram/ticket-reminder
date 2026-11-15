@@ -80,6 +80,9 @@ class ReminderWorker(
             requestCode = requestCode,
         )
 
+        // Update widget after state change
+        WidgetUpdater.update(applicationContext)
+
         return ListenableWorker.Result.success()
     }
 

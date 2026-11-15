@@ -39,9 +39,12 @@ import com.ticketreminder.data.Route
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.ui.detail.TripDetailScreen
 import com.ticketreminder.ui.editor.RouteEditorScreen
 import com.ticketreminder.ui.newtrip.NewTripScreen
+import com.ticketreminder.ui.onboarding.OnboardingScreen
 import com.ticketreminder.ui.routes.RoutesScreen
+import com.ticketreminder.ui.settings.SettingsScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,7 +59,7 @@ import kotlinx.coroutines.launch
  * - onboarding
  *
  * Predictive back: uses NavHost defaults (no opt-out).
- * Placeholder screens (Text) for routes not built in this task.
+ * First launch → onboarding (via prefs "onboarding_done" flag); after onDone → routes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +67,6 @@ fun AppNavHost(
     container: AppContainer,
 ) {
     val navController = rememberNavController()
-    val startDestination = "routes"
     val scope = rememberCoroutineScope()
 
     // Access required dependencies from container
@@ -72,12 +74,22 @@ fun AppNavHost(
     val scheduler: ExactAlarmScheduler = container.exactAlarmScheduler
     val clock: Clock = container.clock
     val appDao = container.database.appDao()
+    val prefs = container.prefs
+    val permissionGate: PermissionGate = container.permissionGate
 
     // Observe routes from DAO
     val routes by appDao.observeRoutes().collectAsStateWithLifecycle(initialValue = emptyList())
 
+    // Onboarding done flag
+    val onboardingDone by remember {
+        mutableStateOf(prefs.getBoolean("onboarding_done", false))
+    }
+
+    // Determine start destination based on onboarding state
+    val startDestination = if (onboardingDone) "routes" else "onboarding"
+
     NavHost(navController, startDestination) {
-        // routes — main screen (start destination)
+        // routes — main screen (start destination after onboarding)
         composable("routes") {
             RoutesScreen(
                 routes = routes,
@@ -89,6 +101,7 @@ fun AppNavHost(
                         appDao.deleteRoute(routeId)
                     }
                 },
+                permissionGate = permissionGate,
             )
         }
 
@@ -151,26 +164,32 @@ fun AppNavHost(
             arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
         ) { backStackEntry ->
             val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
-            PlaceholderScreen(
-                title = "Trip Detail ($tripId)",
-                icon = Icons.Default.Info,
+            TripDetailScreen(
+                tripId = tripId,
+                onBack = { navController.popBackStack() },
+                appDao = appDao,
+                clock = clock,
             )
         }
 
         // settings
         composable("settings") {
-            PlaceholderScreen(
-                title = "Settings",
-                icon = Icons.Default.Settings,
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                permissionGate = permissionGate,
+                prefs = prefs,
             )
         }
 
         // onboarding
         composable("onboarding") {
-            PlaceholderScreen(
-                title = "Onboarding",
-                icon = Icons.Default.School,
-            )
+            OnboardingScreen(onDone = {
+                prefs.edit().putBoolean("onboarding_done", true).apply()
+                navController.navigate("routes") {
+                    popUpTo("onboarding") { inclusive = true }
+                    launchSingleTop = true
+                }
+            })
         }
     }
 }

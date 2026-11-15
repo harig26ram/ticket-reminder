@@ -82,6 +82,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         tripId = tripId,
                         requestCode = originalRequestCode,
                     )
+                    // Update widget after state change
+                    WidgetUpdater.update(context)
                 }
             }
             Notifications.ACTION_SNOOZE -> {
@@ -102,6 +104,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         originalRequestCode = originalRequestCode,
                         originalFireAt = fireAt,
                     )
+                    // Update widget after state change
+                    WidgetUpdater.update(context)
                 }
             }
             Notifications.ACTION_DISMISS -> {
@@ -114,6 +118,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         reminderType = reminderType,
                         originalRequestCode = originalRequestCode,
                     )
+                    // Update widget after state change
+                    WidgetUpdater.update(context)
                 }
             }
         }

@@ -1,5 +1,8 @@
 package com.ticketreminder.ui.routes
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,20 +12,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ticketreminder.data.Route
+import com.ticketreminder.scheduling.PermissionGate
 
 /**
  * RoutesScreen — main screen showing all saved routes.
@@ -33,6 +41,8 @@ import com.ticketreminder.data.Route
  * - [onEditRoute]: Route card click → navigate to route editor (edit)
  * - [onNewTrip]: "New trip" action on a route
  * - [onDeleteRoute]: Swipe-to-delete callback
+ * - [exactAlarmGranted]: Test seam for degraded-mode banner visibility.
+ *   When false, shows a banner prompting user to grant exact alarm permission.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,70 +53,138 @@ fun RoutesScreen(
     onNewTrip: (Long) -> Unit,
     onDeleteRoute: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    exactAlarmGranted: Boolean = true,
+    permissionGate: PermissionGate = PermissionGate.DEFAULT,
 ) {
+    val context = LocalContext.current
+
+    // Compute degraded mode from permission gate if not explicitly provided via test seam
+    val showDegradedBanner = !exactAlarmGranted && !permissionGate.canScheduleExact(context)
+
     Box(modifier = modifier.fillMaxSize()) {
-        if (routes.isEmpty()) {
-            // Empty state
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Top,
+        ) {
+            // Degraded-mode banner at top
+            if (showDegradedBanner) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = "Warning",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Exact alarms not granted — reminders may be delayed. Tap to fix.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.padding(start = 8.dp),
+                        ) {
+                            Text("Fix", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center,
+                    .weight(1f),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add route",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Text(
-                        text = "No routes yet — add one",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        } else {
-            // Routes list with staggered entrance
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 100.dp), // Space for FAB
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            ) {
-                itemsIndexed(routes) { index, route ->
-                    RouteCard(
-                        route = route,
-                        index = index,
-                        onClick = { onEditRoute(route.id) },
-                        onEdit = { onEditRoute(route.id) },
-                        onNewTrip = { onNewTrip(route.id) },
-                        onDelete = { onDeleteRoute(route.id) },
-                    )
+                if (routes.isEmpty()) {
+                    // Empty state
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add route",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(64.dp),
+                            )
+                            Text(
+                                text = "No routes yet — add one",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                } else {
+                    // Routes list with staggered entrance
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 100.dp), // Space for FAB
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    ) {
+                        itemsIndexed(routes) { index, route ->
+                            RouteCard(
+                                route = route,
+                                index = index,
+                                onClick = { onEditRoute(route.id) },
+                                onEdit = { onEditRoute(route.id) },
+                                onNewTrip = { onNewTrip(route.id) },
+                                onDelete = { onDeleteRoute(route.id) },
+                            )
+                        }
+                    }
                 }
             }
         }
 
         // FAB - Add new route
-        FloatingActionButton(
-            onClick = onAddRoute,
+        Box(
             modifier = Modifier
+                .fillMaxSize()
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Add route",
-                modifier = Modifier.size(24.dp),
-            )
+            FloatingActionButton(
+                onClick = onAddRoute,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add route",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }
