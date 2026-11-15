@@ -41,6 +41,14 @@ android {
         compose = true
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged manifest (incl. ui-test-manifest's
+            // ComponentActivity) so createComposeRule() can resolve its activity.
+            isIncludeAndroidResources = true
+        }
+    }
+
     lint {
         // local.properties (gitignored, machine-local) holds sdk.dir as a
         // Windows drive path. AGP 8.13's PropertyEscape check false-positives

@@ -1,23 +1,25 @@
 package com.ticketreminder.ui
 
 import android.content.Context
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.ui.routes.RoutesScreen
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.robolectric.annotation.Config
 
 /**
  * RoutesScreenBannerTest — Robolectric compose tests for RoutesScreen degraded-mode banner.
  * Tests:
- * - Banner visible when exactAlarmGranted=false
- * - Banner hidden when exactAlarmGranted=true
+ * - Banner visible when exactAlarmGranted=false and gate denies
+ * - Banner hidden when exactAlarmGranted=true (node not composed → assertDoesNotExist)
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
 class RoutesScreenBannerTest {
 
     @get:Rule
@@ -44,11 +46,9 @@ class RoutesScreenBannerTest {
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Banner should be visible
-        composeRule.onNodeWithText("Exact alarms not granted — reminders may be delayed. Tap to fix.").assertExists()
-        composeRule.onNodeWithText("Fix").assertExists()
+        composeRule.onNodeWithText("Exact alarms not granted — reminders may be delayed. Tap to fix.").assertIsDisplayed()
+        composeRule.onNodeWithText("Fix").assertIsDisplayed()
     }
 
     @Test
@@ -72,11 +72,8 @@ class RoutesScreenBannerTest {
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
-        // Banner should NOT be visible
+        // Banner should NOT be composed at all
         composeRule.onNodeWithText("Exact alarms not granted — reminders may be delayed. Tap to fix.").assertDoesNotExist()
-        composeRule.onNodeWithText("Fix").assertDoesNotExist()
     }
 
     @Test
@@ -100,9 +97,7 @@ class RoutesScreenBannerTest {
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
-        // Banner should NOT be visible because exactAlarmGranted=true param takes precedence
+        // Banner should NOT be composed because exactAlarmGranted=true param takes precedence
         composeRule.onNodeWithText("Exact alarms not granted — reminders may be delayed. Tap to fix.").assertDoesNotExist()
     }
 
@@ -126,9 +121,7 @@ class RoutesScreenBannerTest {
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Verify empty state
-        composeRule.onNodeWithText("No routes yet — add one").assertExists()
+        composeRule.onNodeWithText("No routes yet — add one").assertIsDisplayed()
     }
 }

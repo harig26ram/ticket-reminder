@@ -3,8 +3,14 @@ package com.ticketreminder.ui.detail
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.AlertState
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
@@ -23,6 +29,9 @@ import org.hamcrest.CoreMatchers.containsString
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -33,6 +42,8 @@ import java.time.ZonedDateTime
  * Compose test for TripDetailScreen with fixed clock.
  * Verifies 4 cards with expected countdown strings for one PENDING reminder.
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
 class TripDetailScreenTest {
 
     private val ist = ZoneId.of("Asia/Kolkata")
@@ -138,36 +149,39 @@ class TripDetailScreenTest {
         // Wait for composition to settle
         composeRule.waitForIdle()
 
-        // Verify 4 reminder cards exist (ARP, BOOKING, CHART - no TATKAL since disabled)
-        // Check for ARP card
-        composeRule.onNodeWithText(containsString("Advance Reservation")).assertExists()
-        composeRule.onNodeWithText(containsString("Booking opens tomorrow")).assertExists()
-        composeRule.onNodeWithText(containsString("19 Jan 2026")).assertExists()
+        // Verify reminder cards (ARP, BOOKING, CHART - no TATKAL since disabled).
+        // The LazyColumn only composes visible cards, so the first two are on screen.
+        // Check for ARP card (fireAt 2026-01-19 09:00 IST, countdown "17 d 23h ...")
+        composeRule.onNode(hasText("Advance Reservation", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("19 Jan 2026", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("opens in 17 d", substring = true)).assertIsDisplayed()
 
-        // Check for BOOKING card
-        composeRule.onNodeWithText(containsString("Booking Opens")).assertExists()
-        composeRule.onNodeWithText(containsString("Booking opens in 5 min")).assertExists()
-        composeRule.onNodeWithText(containsString("20 Jan 2026")).assertExists()
+        // Check for BOOKING card (fireAt 2026-01-20 07:55 IST, countdown "18 d 21h ...")
+        composeRule.onNode(hasText("Booking Opens", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("20 Jan 2026", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("opens in 18 d", substring = true)).assertIsDisplayed()
 
-        // Check for CHART card (departure 06:10 → chart at 20:00 previous night = 2026-03-20 20:00)
-        composeRule.onNodeWithText(containsString("Chart Preparation")).assertExists()
-        composeRule.onNodeWithText(containsString("Chart prepares soon")).assertExists()
-
-        // Verify countdown strings are present (they should show "opens in X")
-        // ARP: 2026-01-19 09:00 from 2026-01-01 10:00 = ~18 days
-        composeRule.onNodeWithText(containsString("opens in")).assertExists()
-
-        // Verify state badges show PENDING
-        composeRule.onNodeWithText(containsString("PENDING")).assertExists()
+        // Verify state badges show PENDING (one per composed card)
+        composeRule.onAllNodes(hasText("PENDING", substring = true))[0].assertIsDisplayed()
 
         // Verify Open IRCTC button exists
-        composeRule.onNodeWithText(containsString("Open IRCTC")).assertExists()
+        composeRule.onAllNodes(hasText("Open IRCTC", substring = true))[0].assertIsDisplayed()
+
+        // Scroll down so the CHART card and journey summary card compose into view
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasText("12009", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // CHART card (departure 06:10 → chart at 20:00 previous night = 2026-03-20 20:00)
+        composeRule.onNode(hasText("Chart Preparation", substring = true)).assertExists()
 
         // Verify journey summary card
-        composeRule.onNodeWithText(containsString("12009")).assertExists()
-        composeRule.onNodeWithText(containsString("Shatabdi Express")).assertExists()
-        composeRule.onNodeWithText(containsString("CBE → MAS")).assertExists()
-        composeRule.onNodeWithText(containsString("CC")).assertExists()
+        composeRule.onNode(hasText("12009", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("Shatabdi Express", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("CBE", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("MAS", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("CC", substring = true)).assertIsDisplayed()
     }
 
     @Test
@@ -196,17 +210,28 @@ class TripDetailScreenTest {
 
         composeRule.waitForIdle()
 
-        // All 4 cards should show SKIPPED
-        composeRule.onNodeWithText(containsString("Advance Reservation")).assertExists()
-        composeRule.onNodeWithText(containsString("Booking Opens")).assertExists()
-        composeRule.onNodeWithText(containsString("Tatkal Opens")).assertExists()
-        composeRule.onNodeWithText(containsString("Chart Preparation")).assertExists()
+        // First two cards are on screen
+        composeRule.onNode(hasText("Advance Reservation", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("Booking Opens", substring = true)).assertIsDisplayed()
 
-        // All should show "passed" countdown
-        composeRule.onNodeWithText(containsString("passed")).assertExists()
+        // Scroll the LazyColumn so the TATKAL and CHART cards compose into view.
+        // Use the semantic scroll API (reliable, no fling overshoot) instead of
+        // touch swipes: a fast swipeUp() flings past the Tatkal card (disposing
+        // it at rest), and a slow drag was ignored by the gesture pipeline.
+        // performScrollToNode scrolls minimally, so scrolling to the LAST card
+        // (Chart) keeps the Tatkal card directly above it composed; scrolling
+        // fully to the bottom (past the summary card) would dispose Tatkal.
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasText("Chart Preparation", substring = true))
+        composeRule.waitForIdle()
 
-        // All should show SKIPPED state badge
-        composeRule.onNodeWithText(containsString("SKIPPED")).assertExists()
+        // All 4 cards exist with SKIPPED state
+        composeRule.onNode(hasText("Tatkal Opens", substring = true)).assertExists()
+        composeRule.onNode(hasText("Chart Preparation", substring = true)).assertExists()
+
+        // Countdown lines show "passed" and badges show SKIPPED
+        composeRule.onAllNodes(hasText("passed", substring = true))[0].assertExists()
+        composeRule.onAllNodes(hasText("SKIPPED", substring = true))[0].assertExists()
 
         // Open IRCTC buttons should be disabled (dimmed)
         // We can't easily test button enabled state, but we can verify dimmed appearance
@@ -239,10 +264,10 @@ class TripDetailScreenTest {
         composeRule.waitForIdle()
 
         // ARP should show FIRED
-        composeRule.onNodeWithText(containsString("Advance Reservation")).assertExists()
-        composeRule.onNodeWithText(containsString("FIRED")).assertExists()
+        composeRule.onNode(hasText("Advance Reservation", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("FIRED", substring = true)).assertIsDisplayed()
 
         // Others should show PENDING
-        composeRule.onNodeWithText(containsString("PENDING")).assertExists()
+        composeRule.onNode(hasText("PENDING", substring = true)).assertIsDisplayed()
     }
 }

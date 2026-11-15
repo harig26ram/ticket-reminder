@@ -2,20 +2,21 @@ package com.ticketreminder.ui
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.ui.settings.SettingsScreen
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
+import org.junit.runner.RunWith
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.robolectric.annotation.Config
 
 /**
  * SettingsScreenTest — Robolectric compose tests for SettingsScreen.
@@ -23,87 +24,71 @@ import org.mockito.Mockito.`when`
  * - Settings renders chart-rule row with DEC_2025 option
  * - Exact-alarm status row shows granted/not granted
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
 class SettingsScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    private lateinit var mockPrefs: SharedPreferences
-    private lateinit var mockEditor: SharedPreferences.Editor
-    private lateinit var mockContext: Context
-    private val mockPermissionGate = object : PermissionGate {
+    private lateinit var testPrefs: SharedPreferences
+    private val grantedPermissionGate = object : PermissionGate {
         override fun canScheduleExact(context: Context): Boolean = true
     }
 
     @Before
     fun setup() {
-        mockContext = mock(Context::class.java)
-        mockPrefs = mock(SharedPreferences::class.java)
-        mockEditor = mock(SharedPreferences.Editor::class.java)
-        `when`(mockPrefs.getString("chart_rule_version", ChartRuleVersion.DEC_2025.name))
-            .thenReturn(ChartRuleVersion.DEC_2025.name)
-        `when`(mockPrefs.edit()).thenReturn(mockEditor)
-        `when`(mockEditor.putString("chart_rule_version", ChartRuleVersion.DEC_2025.name)).thenReturn(mockEditor)
-        `when`(mockEditor.apply()).thenReturn(Unit)
+        // Use real SharedPreferences from Robolectric context
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        testPrefs = context.getSharedPreferences("test_settings", Context.MODE_PRIVATE)
+        testPrefs.edit().clear().apply()
+        testPrefs.edit().putString("chart_rule_version", ChartRuleVersion.DEC_2025.name).apply()
     }
 
     @Test
     fun settingsScreen_rendersChartRuleRow() {
-        var onBackCalled = false
-
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
                 SettingsScreen(
-                    onBack = { onBackCalled = true },
-                    permissionGate = mockPermissionGate,
-                    prefs = mockPrefs,
+                    onBack = {},
+                    permissionGate = grantedPermissionGate,
+                    prefs = testPrefs,
                 )
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Verify chart rule section is rendered
-        composeRule.onNodeWithText("Chart Preparation Rule").assertExists()
-        composeRule.onNodeWithText("Railway Board Dec-2025 (Current)").assertExists()
+        composeRule.onNodeWithText("Chart Preparation Rule").assertIsDisplayed()
+        composeRule.onNodeWithText("Railway Board Dec-2025 (Current)").assertIsDisplayed()
 
         // Verify only DEC_2025 option is available
-        composeRule.onNodeWithText("Select the Railway Board chart preparation rule version").assertExists()
+        composeRule.onNodeWithText(
+            "Select the Railway Board chart preparation rule version",
+            substring = true,
+        ).assertIsDisplayed()
     }
 
     @Test
     fun settingsScreen_rendersExactAlarmStatusRow() {
-        var onBackCalled = false
-
-        // Test with permission granted
-        val grantedPermissionGate = object : PermissionGate {
-            override fun canScheduleExact(context: Context): Boolean = true
-        }
-
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
                 SettingsScreen(
-                    onBack = { onBackCalled = true },
+                    onBack = {},
                     permissionGate = grantedPermissionGate,
-                    prefs = mockPrefs,
+                    prefs = testPrefs,
                 )
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Verify exact alarm section renders with granted state
-        composeRule.onNodeWithText("Exact Alarms Permission").assertExists()
-        composeRule.onNodeWithText("Granted — reminders will fire at the exact scheduled time").assertExists()
-        composeRule.onNodeWithText("Permission is granted. No action needed.").assertExists()
+        composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
+        composeRule.onNodeWithText("Granted — reminders will fire at the exact scheduled time").assertIsDisplayed()
+        composeRule.onNodeWithText("Permission is granted. No action needed.").assertIsDisplayed()
     }
 
     @Test
     fun settingsScreen_rendersExactAlarmStatusRow_notGranted() {
-        var onBackCalled = false
-
-        // Test with permission NOT granted
+        // Permission gate that returns false
         val deniedPermissionGate = object : PermissionGate {
             override fun canScheduleExact(context: Context): Boolean = false
         }
@@ -111,61 +96,54 @@ class SettingsScreenTest {
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
                 SettingsScreen(
-                    onBack = { onBackCalled = true },
+                    onBack = {},
                     permissionGate = deniedPermissionGate,
-                    prefs = mockPrefs,
+                    prefs = testPrefs,
                 )
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Verify exact alarm section renders with not granted state
-        composeRule.onNodeWithText("Exact Alarms Permission").assertExists()
-        composeRule.onNodeWithText("Not granted — reminders may be delayed by the system").assertExists()
-        composeRule.onNodeWithText("Open Settings").assertExists()
+        composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Not granted — reminders may be delayed by the system. Tap to open settings and grant permission.",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Open Settings").assertIsDisplayed()
     }
 
     @Test
     fun settingsScreen_rendersNotificationSettingsRow() {
-        var onBackCalled = false
-
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
                 SettingsScreen(
-                    onBack = { onBackCalled = true },
-                    permissionGate = mockPermissionGate,
-                    prefs = mockPrefs,
+                    onBack = {},
+                    permissionGate = grantedPermissionGate,
+                    prefs = testPrefs,
                 )
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
         // Verify notification settings row
-        composeRule.onNodeWithText("Notification Settings").assertExists()
-        composeRule.onNodeWithText("Manage notification channels for booking alerts").assertExists()
+        composeRule.onNodeWithText("Notification Settings").assertIsDisplayed()
+        composeRule.onNodeWithText("Manage notification channels for booking alerts").assertIsDisplayed()
     }
 
     @Test
     fun settingsScreen_rendersAboutRow() {
-        var onBackCalled = false
-
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
                 SettingsScreen(
-                    onBack = { onBackCalled = true },
-                    permissionGate = mockPermissionGate,
-                    prefs = mockPrefs,
+                    onBack = {},
+                    permissionGate = grantedPermissionGate,
+                    prefs = testPrefs,
                 )
             }
         }
 
-        composeRule.mainClock.autoAdvance = true
-
-        // Verify about section
-        composeRule.onNodeWithText("About").assertExists()
-        composeRule.onNodeWithText("Unofficial data sources; always confirm on IRCTC.").assertExists()
-        composeRule.onNodeWithText("Chart rule: Railway Board Dec-2025 (Current)").assertExists()
+        // Verify about section (scrolled into view — the About row is below the fold)
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("About").assertIsDisplayed()
+        composeRule.onNodeWithText("Unofficial data sources; always confirm on IRCTC.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chart rule: Railway Board Dec-2025 (Current)").assertIsDisplayed()
     }
 }

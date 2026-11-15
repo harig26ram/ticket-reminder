@@ -148,11 +148,13 @@ class RailRadarFallbackSource(
         val sequence: Int,
         val station: RailRadarStation,
         val isHalt: Boolean,
-        val platform: String?,
-        val arrival: String?,
-        val arrivalDay: Int?,
-        val departure: String?,
-        val departureDay: Int?,
+        val platform: String? = null,
+        // Origin halts omit arrival, destination halts omit departure —
+        // defaults make them optional so both parse.
+        val arrival: String? = null,
+        val arrivalDay: Int? = null,
+        val departure: String? = null,
+        val departureDay: Int? = null,
         val distance: Double,
         // ignore other fields
     )

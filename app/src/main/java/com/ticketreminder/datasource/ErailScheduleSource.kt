@@ -19,7 +19,8 @@ import kotlin.math.max
  *
  * Two-step flow (mirrors Railly's parser):
  * 1. GET https://erail.in/rail/getTrains.aspx?TrainNo={num}&DataSource=0&Language=0&Cache=true
- *    → extract trainId from field T.trainId (index 33)
+ *    → extract trainId from field index 35 (T.trainId in Railly's docs says 33,
+ *      but the live response has two extra fields)
  * 2. GET https://erail.in/data.aspx?Action=TRAINROUTE&Password=2012&Data1={trainId}&Data2=0&Cache=true
  *    → parse ^-delimited rows, ~-delimited fields using Railly's TR indices:
  *      code=1, name=2, distance=6, platform=8, lat=14, lng=15, arrMin=16, depMin=17
@@ -35,8 +36,11 @@ class ErailScheduleSource(
 ) : TrainDataSource {
 
     companion object {
-        // Field indices for getTrains.aspx response (T_* in erail's JS)
-        private const val T_TRAIN_ID = 33
+        // Field indices for getTrains.aspx response (T_* in erail's JS).
+        // NOTE: Railly's docs say T.trainId=33, but the live response (captured
+        // 2026-11-14) has two extra fields before trainId → actual index 35
+        // (index 33 holds "Last" in the captured row).
+        private const val T_TRAIN_ID = 35
 
         // Field indices for TRAINROUTE response (TR_* in erail's JS)
         private const val TR_CODE = 1
@@ -77,7 +81,7 @@ class ErailScheduleSource(
         return runCatching { throw UnsupportedOperationException("Use BundledCatalogSource for stations") }
     }
 
-    /** Calls getTrains.aspx and extracts the internal trainId (field index 33). */
+    /** Calls getTrains.aspx and extracts the internal trainId (field index 35). */
     private suspend fun fetchTrainId(trainNumber: String): Int? = withContext(Dispatchers.IO) {
         val url = getTrainsBaseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("TrainNo", trainNumber)
@@ -98,7 +102,7 @@ class ErailScheduleSource(
         }
     }
 
-    /** Parses getTrains.aspx response (^-rows, ~-fields) and returns trainId from field 33. */
+    /** Parses getTrains.aspx response (^-rows, ~-fields) and returns trainId from field 35. */
     private fun parseTrainId(body: String): Int? {
         // Response is a single ^-delimited row (or multiple, take first matching trainNumber)
         val rows = body.split("^")
@@ -138,14 +142,16 @@ class ErailScheduleSource(
 
     /**
      * Parses TRAINROUTE response (^-delimited rows, ~-delimited fields).
-     * Field mapping per Railly's TR constants:
-     *   code=1, name=2, distance=6, platform=8, lat=14, lng=15, arrMin=16, depMin=17
+     * Live response format (captured 2026-11-14):
+     *   f1=code, f2=name, f3=arrival "HH.MM" ("First" at origin),
+     *   f4=departure "HH.MM" ("Last" at destination), f8=platform,
+     *   f16=arrMin, f17=depMin (minute offsets from origin departure).
      *
-     * Converts minute offsets from origin departure to LocalTime arr/dep and dayOffset.
-     * Origin stop: arrMin=0, depMin=0 → arr=null, dep=departure time from field 3 (HH.MM format).
-     * Destination stop: depMin == arrMin → dep=null.
-     * Day offset: derived from arrMin crossing 1440-min boundaries (simplified: arrMin / 1440).
-     * Halt minutes: (depMin - arrMin) for intermediate stops; 0 for origin/dest.
+     * Converts to Stop:
+     *   arr/dep from the HH.MM strings ("First"/"Last" → null),
+     *   dayOffset from (originDeparture + arrMin) / 1440,
+     *   haltMin = depMin - arrMin (0 at origin/destination).
+     * Origin stop: arr=null, dep=origin departure time.
      */
     private fun parseRoute(body: String): List<Stop> {
         val rows = body.split("^")
@@ -162,36 +168,22 @@ class ErailScheduleSource(
             if (!code.matches(Regex("^[A-Z]{2,5}$"))) continue
 
             val name = fields[TR_NAME].trim()
-            val arrMin = fields[TR_ARR_MIN].trim().toIntOrNull()
-            val depMin = fields[TR_DEP_MIN].trim().toIntOrNull()
-            if (arrMin == null || depMin == null) continue
+            val arrMin = fields[TR_ARR_MIN].trim().toIntOrNull() ?: continue
+            val depMin = fields[TR_DEP_MIN].trim().toIntOrNull() ?: continue
 
-            // Capture origin departure time from field 3 (HH.MM) for the first stop
+            // Arrival/departure strings: "First"/"Last" (or anything non HH.MM) → null
+            val arr = parseHmString(fields.getOrNull(3)?.trim())
+            val dep = parseHmString(fields.getOrNull(4)?.trim())
+
+            // First parsed row is the origin; its departure time is the offset base
             if (stops.isEmpty()) {
-                val depTimeStr = fields.getOrNull(3)?.trim()?.replace('.', ':')
-                originDepartureMinutes = depTimeStr?.let { hmToMinutes(it) }
+                originDepartureMinutes = dep?.let { it.hour * 60 + it.minute }
             }
 
-            // Day offset: how many days after origin departure (simplified: arrMin / 1440)
-            val dayOffset = arrMin / 1440
-            val minutesOfDay = arrMin % 1440
+            // Day offset: how many midnights are crossed by origin-dep + arrival offset
+            val dayOffset = ((originDepartureMinutes ?: 0) + arrMin) / 1440
 
-            // Arrival LocalTime (null for origin where arrMin=0)
-            val arr: LocalTime? = if (stops.isEmpty() && arrMin == 0) {
-                null
-            } else {
-                LocalTime.of(minutesOfDay / 60, minutesOfDay % 60)
-            }
-
-            // Departure LocalTime (null for destination where depMin == arrMin)
-            val depMinutesOfDay = depMin % 1440
-            val dep: LocalTime? = if (depMin == arrMin) {
-                null
-            } else {
-                LocalTime.of(depMinutesOfDay / 60, depMinutesOfDay % 60)
-            }
-
-            // Halt minutes
+            // Halt minutes from offsets (0 at origin/destination where depMin == arrMin)
             val haltMin = if (stops.isEmpty() || depMin == arrMin) 0 else (depMin - arrMin)
 
             // Platform (field 8, empty or "0" → null)
@@ -209,6 +201,13 @@ class ErailScheduleSource(
         }
 
         return stops
+    }
+
+    /** Converts "HH:MM"/"HH.MM" to LocalTime, or null if invalid/absent. */
+    private fun parseHmString(value: String?): LocalTime? {
+        if (value == null) return null
+        val minutes = hmToMinutes(value.replace('.', ':')) ?: return null
+        return LocalTime.of(minutes / 60, minutes % 60)
     }
 
     /** Converts "HH:MM" to minutes-of-day (0-1439), or null if invalid. */
