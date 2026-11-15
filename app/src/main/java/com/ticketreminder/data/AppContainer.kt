@@ -1,24 +1,32 @@
 package com.ticketreminder.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.preference.PreferenceManager
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
 import com.ticketreminder.datasource.BundledCatalogSource
+import com.ticketreminder.datasource.ErailScheduleSource
+import com.ticketreminder.datasource.RailRadarFallbackSource
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
 import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 
 /**
  * Manual DI container. Constructed once per application process (wired by
  * later tasks); owns the [AppDatabase], the injected [Clock] pinned to IST,
- * the [ExactAlarmScheduler], and the [PermissionGate].
+ * the [ExactAlarmScheduler], the [PermissionGate], [SharedPreferences],
+ * and the network schedule source (erail-first, railradar-fallback).
  */
 class AppContainer(context: Context) {
 
@@ -51,6 +59,40 @@ class AppContainer(context: Context) {
         catalogDao = database.catalogDao(),
         scheduleDao = database.scheduleDao(),
     )
+
+    /** SharedPreferences for lightweight persistence (onboarding flag, chart rule, etc.). */
+    val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(appContext)
+
+    /** OkHttpClient singleton: HTTPS only, 10s connect/read timeouts. */
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10_000, TimeUnit.MILLISECONDS)
+        .readTimeout(10_000, TimeUnit.MILLISECONDS)
+        .build()
+
+    /** Json for kotlinx.serialization (ignore unknown keys for forward compat). */
+    val json: Json = Json { ignoreUnknownKeys = true }
+
+    /** Primary schedule source: erail.in (HTML/JSON-ish two-step flow). */
+    private val erailSource: TrainDataSource = ErailScheduleSource(httpClient, json)
+
+    /** Fallback schedule source: RailRadar REST API (requires API key). */
+    private val railRadarSource: TrainDataSource = RailRadarFallbackSource(
+        client = httpClient,
+        json = json,
+        apiKey = appContext.getString(com.ticketreminder.R.string.railradar_api_key),
+    )
+
+    /** Composite: erail first, on failure fall back to RailRadar. */
+    val scheduleSource: TrainDataSource = object : TrainDataSource {
+        override suspend fun searchTrains(query: String) =
+            erailSource.searchTrains(query).onFailure { railRadarSource.searchTrains(query) }
+
+        override suspend fun getSchedule(trainNumber: String) =
+            erailSource.getSchedule(trainNumber).onFailure { railRadarSource.getSchedule(trainNumber) }
+
+        override suspend fun getStation(code: String) =
+            erailSource.getStation(code).onFailure { railRadarSource.getStation(code) }
+    }
 
     init {
         // Catalog pre-population happens once, post-open, in the background:
@@ -88,9 +130,6 @@ class AppContainer(context: Context) {
         const val ASSET_STATIONS = "stations.json"
 
         /** Tolerates future asset-shape additions without crashing cold start. */
-        internal val CatalogJson: kotlinx.serialization.json.Json =
-            kotlinx.serialization.json.Json {
-                ignoreUnknownKeys = true
-            }
+        internal val CatalogJson: Json = Json { ignoreUnknownKeys = true }
     }
 }

@@ -81,6 +81,16 @@ dependencies {
     // WorkManager for scheduling fallback (Task 5).
     implementation(libs.androidx.work.runtime.ktx)
 
+    // OkHttp for network (Task 10).
+    implementation(libs.okhttp)
+
+    // Preferences for SharedPreferences (Task 9+).
+    implementation("androidx.preference:preference-ktx:1.2.1")
+
+    // Glance for app widgets (Task 8).
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.room.testing)
@@ -88,9 +98,21 @@ dependencies {
     testImplementation(libs.kotlinx.serialization.json)
     // WorkManager testing support
     testImplementation("androidx.work:work-testing:2.12.0")
+    // MockWebServer for network tests (Task 10).
+    testImplementation(libs.mockwebserver)
 
     // Compose UI test
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.8.2")
     androidTestImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Robolectric-hosted Compose UI tests (unit test source set).
+    // Compose test artifacts must match the Compose BOM version, so they are
+    // pulled through the BOM platform rather than pinned.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.compose.ui:ui-test-manifest")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
 }
