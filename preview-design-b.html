@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design B: Minimal Clean — IRCTC Booking Reminder</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; background: #F8F9FA; padding: 24px; }
+  h1 { font-size: 28px; font-weight: 700; color: #212529; margin-bottom: 8px; }
+  .subtitle { color: #6C757D; font-size: 14px; margin-bottom: 32px; }
+  .screens { display: flex; gap: 24px; flex-wrap: wrap; }
+  .phone { width: 360px; background: #FFFFFF; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #E9ECEF; }
+  .phone-bar { height: 44px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; color: #495057; font-size: 12px; border-bottom: 1px solid #E9ECEF; }
+  .phone-content { padding: 20px; min-height: 600px; }
+  .top-app-bar { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; margin-bottom: 8px; border-bottom: 1px solid #F1F3F5; }
+  .top-app-bar h2 { font-size: 20px; font-weight: 600; color: #212529; flex: 1; }
+  .fab { width: 48px; height: 48px; border-radius: 24px; background: #212529; color: white; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; }
+  .card { background: #FFFFFF; border-radius: 8px; padding: 16px; margin-bottom: 8px; border: 1px solid #E9ECEF; }
+  .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .train-badge { background: #212529; color: white; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px; }
+  .train-name { font-size: 15px; font-weight: 500; color: #212529; flex: 1; }
+  .route-line { font-size: 12px; color: #6C757D; display: flex; align-items: center; gap: 4px; }
+  .route-line .arrow { color: #ADB5BD; }
+  .badges { display: flex; gap: 4px; margin-top: 6px; }
+  .badge { font-size: 10px; font-weight: 500; padding: 2px 6px; border-radius: 4px; border: 1px solid #DEE2E6; }
+  .badge-class { color: #495057; }
+  .badge-tatkal { color: #E65100; border-color: #FFCC80; }
+  .empty-state { text-align: center; padding: 64px 24px; color: #ADB5BD; }
+  .empty-state .icon { font-size: 40px; margin-bottom: 16px; opacity: 0.3; }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+  .btn-primary { background: #212529; color: white; border: none; padding: 12px 20px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; letter-spacing: 0.3px; }
+  .btn-secondary { background: transparent; color: #212529; border: 1px solid #DEE2E6; padding: 12px 20px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .reminder-card { background: #FFFFFF; border: 1px solid #E9ECEF; border-radius: 6px; padding: 12px; margin-bottom: 6px; border-left: 3px solid #212529; }
+  .reminder-card.fired { opacity: 0.5; border-left-color: #28A745; }
+  .reminder-card.skipped { opacity: 0.4; border-left-color: #ADB5BD; }
+  .reminder-type { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #6C757D; margin-bottom: 2px; }
+  .reminder-time { font-size: 14px; font-weight: 600; color: #212529; }
+  .reminder-countdown { font-size: 11px; color: #6C757D; margin-top: 2px; }
+  .reminder-actions { display: flex; gap: 4px; margin-top: 6px; }
+  .reminder-btn { font-size: 11px; font-weight: 500; color: #212529; background: none; border: 1px solid #DEE2E6; cursor: pointer; padding: 3px 8px; border-radius: 4px; }
+  .reminder-btn:hover { background: #F8F9FA; }
+  .timeline-dot { width: 8px; height: 8px; border-radius: 50%; background: #212529; margin-right: 12px; flex-shrink: 0; margin-top: 4px; }
+  .timeline-dot.fired { background: #28A745; }
+  .timeline-dot.skipped { background: #ADB5BD; }
+  .timeline-row { display: flex; align-items: flex-start; margin-bottom: 8px; }
+  .timeline-content { flex: 1; }
+  .widget-preview { width: 170px; height: 170px; background: #FFFFFF; border: 1px solid #DEE2E6; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .widget-train { font-size: 13px; font-weight: 600; color: #212529; }
+  .widget-route { font-size: 10px; color: #6C757D; margin-top: 2px; }
+  .widget-countdown { font-size: 12px; font-weight: 500; color: #212529; margin-top: 6px; }
+  .widget-btn { background: #212529; color: white; border: none; padding: 6px 10px; border-radius: 4px; font-size: 11px; font-weight: 500; cursor: pointer; align-self: flex-start; }
+  .screen-label { font-size: 11px; font-weight: 600; color: #ADB5BD; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+  .row { display: flex; gap: 16px; margin-bottom: 32px; align-items: flex-start; }
+  .widget-row { display: flex; gap: 24px; margin-bottom: 32px; }
+  .divider { height: 1px; background: #E9ECEF; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Design B: Minimal Clean</h1>
+<p class="subtitle">Minimalist aesthetic with muted palette, thin borders, sharp corners, and maximum whitespace. Inspired by clean productivity apps.</p>
+
+<div class="row">
+  <!-- Screen 1: Routes List -->
+  <div>
+    <div class="screen-label">Routes List</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋</span></div>
+      <div class="phone-content">
+        <div class="top-app-bar">
+          <h2>Routes</h2>
+          <div class="fab">+</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="train-badge">12009</span>
+            <span class="train-name">Shatabdi Exp</span>
+          </div>
+          <div class="route-line">
+            <span>CBE</span><span class="arrow">→</span><span>MAS</span>
+          </div>
+          <div class="badges">
+            <span class="badge badge-class">3A</span>
+            <span class="badge badge-tatkal">Tatkal</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="train-badge">12621</span>
+            <span class="train-name">Tamil Nadu Exp</span>
+          </div>
+          <div class="route-line">
+            <span>MAS</span><span class="arrow">→</span><span>NDLS</span>
+          </div>
+          <div class="badges">
+            <span class="badge badge-class">SL</span>
+            <span class="badge badge-tatkal">Tatkal</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="train-badge">12951</span>
+            <span class="train-name">Mumbai Rajdhani</span>
+          </div>
+          <div class="route-line">
+            <span>BCT</span><span class="arrow">→</span><span>NDLS</span>
+          </div>
+          <div class="badges">
+            <span class="badge badge-class">2A</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 2: New Trip -->
+  <div>
+    <div class="screen-label">New Trip — Reminder Preview</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋</span></div>
+      <div class="phone-content">
+        <div class="top-app-bar">
+          <span style="font-size:18px;cursor:pointer;">←</span>
+          <h2>New Trip</h2>
+        </div>
+        <div class="card">
+          <div style="font-size:11px;color:#ADB5BD;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Route</div>
+          <div class="card-header">
+            <span class="train-badge">12009</span>
+            <span class="train-name">Shatabdi Exp</span>
+          </div>
+          <div class="route-line">CBE → MAS • 3A</div>
+        </div>
+        <div class="card">
+          <div style="font-size:11px;color:#ADB5BD;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Journey Date</div>
+          <div style="font-size:16px;font-weight:600;color:#212529;">25 Dec 2026</div>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:#ADB5BD;margin:12px 0 6px;text-transform:uppercase;letter-spacing:0.5px;">Reminders</div>
+        <div class="reminder-card">
+          <div class="reminder-type">ARP Alert</div>
+          <div class="reminder-time">24 Oct, 9:00 AM</div>
+          <div class="reminder-countdown">Booking opens tomorrow</div>
+        </div>
+        <div class="reminder-card">
+          <div class="reminder-type">Booking Morning</div>
+          <div class="reminder-time">25 Oct, 7:55 AM</div>
+          <div class="reminder-countdown">Booking opens in 5 minutes</div>
+        </div>
+        <div class="reminder-card">
+          <div class="reminder-type">Tatkal</div>
+          <div class="reminder-time">24 Dec, 9:00 AM</div>
+          <div class="reminder-countdown">Tatkal opens in 1 hour</div>
+        </div>
+        <div class="reminder-card">
+          <div class="reminder-type">Chart Prep</div>
+          <div class="reminder-time">24 Dec, 8:00 PM</div>
+          <div class="reminder-countdown">Final chart — last chance</div>
+        </div>
+        <button class="btn-primary" style="width:100%;margin-top:16px;">Save Trip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 3: Trip Detail -->
+  <div>
+    <div class="screen-label">Trip Detail</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋</span></div>
+      <div class="phone-content">
+        <div class="top-app-bar">
+          <span style="font-size:18px;cursor:pointer;">←</span>
+          <h2>Trip Detail</h2>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="train-badge" style="display:inline-block;margin-bottom:6px;">12009</div>
+          <div style="font-size:16px;font-weight:600;color:#212529;">Shatabdi Exp</div>
+          <div class="route-line" style="justify-content:center;margin-top:4px;">CBE → MAS • 3A</div>
+          <div style="font-size:12px;color:#ADB5BD;margin-top:4px;">25 Dec 2026</div>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:#ADB5BD;margin:12px 0 6px;text-transform:uppercase;letter-spacing:0.5px;">Reminder Timeline</div>
+        <div class="timeline-row">
+          <div class="timeline-dot fired"></div>
+          <div class="timeline-content">
+            <div class="reminder-card fired">
+              <div class="reminder-type">ARP Alert ✓</div>
+              <div class="reminder-time">24 Oct, 9:00 AM</div>
+              <div class="reminder-countdown">Fired</div>
+            </div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="timeline-dot fired"></div>
+          <div class="timeline-content">
+            <div class="reminder-card fired">
+              <div class="reminder-type">Booking Morning ✓</div>
+              <div class="reminder-time">25 Oct, 7:55 AM</div>
+              <div class="reminder-countdown">Fired</div>
+            </div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <div class="reminder-card">
+              <div class="reminder-type">Tatkal</div>
+              <div class="reminder-time">24 Dec, 9:00 AM</div>
+              <div class="reminder-countdown">Opens in 1h</div>
+              <div class="reminder-actions">
+                <button class="reminder-btn">Open IRCTC</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <div class="reminder-card">
+              <div class="reminder-type">Chart Prep</div>
+              <div class="reminder-time">24 Dec, 8:00 PM</div>
+              <div class="reminder-countdown">Opens in 12h</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="widget-row">
+  <div>
+    <div class="screen-label">Widget Preview</div>
+    <div class="widget-preview">
+      <div>
+        <div class="widget-train">12009 Shatabdi</div>
+        <div class="widget-route">CBE → MAS • 3A</div>
+        <div class="widget-countdown">Booking opens in 2h 14m</div>
+      </div>
+      <button class="widget-btn">Open IRCTC</button>
+    </div>
+  </div>
+  <div>
+    <div class="screen-label">Empty State</div>
+    <div class="phone" style="width:300px;">
+      <div class="phone-bar"><span>9:41</span><span>🔋</span></div>
+      <div class="phone-content">
+        <div class="top-app-bar"><h2>Routes</h2></div>
+        <div class="empty-state">
+          <div class="icon">🚂</div>
+          <p>No routes yet<br>Add your frequent routes to get reminders</p>
+        </div>
+        <div style="text-align:center;margin-top:24px;">
+          <button class="btn-primary">+ Add Route</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

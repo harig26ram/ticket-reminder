@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -162,7 +163,7 @@ fun RouteCard(
                 )
             }
 
-            // Foreground card with swipe gesture
+            // Foreground card with swipe gesture — glassmorphism style (Design C)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -181,7 +182,15 @@ fun RouteCard(
                             }
                         }
                     )
-                    .clickable { onClick() }
+                    .clickable { onClick() },
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0x0F_FFFFFF), // rgba(255,255,255,0.06)
+                ),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Color(0x14_FFFFFF) // rgba(255,255,255,0.08)
+                ),
+                shape = RoundedCornerShape(16.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

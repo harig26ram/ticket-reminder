@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRCTC Booking Reminder — UI/UX Design Previews</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; background: #0F0F0F; color: #FFFFFF; min-height: 100vh; }
+  .header { text-align: center; padding: 48px 24px 32px; }
+  .header h1 { font-size: 36px; font-weight: 800; background: linear-gradient(135deg, #FF6B35, #006D77); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; }
+  .header p { color: #90A4AE; font-size: 16px; max-width: 600px; margin: 0 auto; line-height: 1.6; }
+  .designs { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; padding: 32px 24px 64px; }
+  .design-card { width: 320px; background: #1B263B; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); transition: transform 0.2s, box-shadow 0.2s; cursor: pointer; text-decoration: none; color: inherit; display: block; }
+  .design-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+  .design-preview { height: 200px; display: flex; align-items: center; justify-content: center; font-size: 48px; position: relative; overflow: hidden; }
+  .design-preview::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 60%, rgba(0,0,0,0.3)); }
+  .design-a .design-preview { background: linear-gradient(135deg, #006D77, #00897B); }
+  .design-b .design-preview { background: linear-gradient(135deg, #212529, #343A40); }
+  .design-c .design-preview { background: linear-gradient(135deg, #0D1B2A, #1B263B); }
+  .design-info { padding: 20px; }
+  .design-info h3 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .design-info .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 4px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .design-a .tag { background: rgba(0,109,119,0.2); color: #4DD0E1; }
+  .design-b .tag { background: rgba(255,255,255,0.1); color: #ADB5BD; }
+  .design-c .tag { background: rgba(255,107,53,0.2); color: #FF6B35; }
+  .design-info p { font-size: 13px; color: #90A4AE; line-height: 1.5; }
+  .design-info .traits { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .trait { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 12px; background: rgba(255,255,255,0.06); color: #90A4AE; border: 1px solid rgba(255,255,255,0.1); }
+  .comparison { max-width: 1000px; margin: 0 auto; padding: 0 24px 64px; }
+  .comparison h2 { font-size: 22px; font-weight: 700; margin-bottom: 16px; }
+  .comparison-table { width: 100%; border-collapse: collapse; }
+  .comparison-table th, .comparison-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; }
+  .comparison-table th { color: #90A4AE; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+  .comparison-table td { color: #E0E0E0; }
+  .comparison-table .design-a { color: #4DD0E1; }
+  .comparison-table .design-b { color: #ADB5BD; }
+  .comparison-table .design-c { color: #FF6B35; }
+  .footer { text-align: center; padding: 32px; color: #546E7A; font-size: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .instructions { max-width: 800px; margin: 0 auto 32px; padding: 20px; background: rgba(255,255,255,0.04); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); }
+  .instructions h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #FFFFFF; }
+  .instructions p { font-size: 13px; color: #90A4AE; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>IRCTC Booking Reminder</h1>
+    <p>UI/UX Design Previews — Pick your preferred design direction. Each preview shows the key screens: Routes List, New Trip, Trip Detail, and Widget.</p>
+  </div>
+
+  <div class="instructions">
+    <h3>📋 How to use these previews</h3>
+    <p>Click on each design card below to open the full preview with all screens. Compare the three options and let me know which one you prefer (or which elements you'd like to mix and match). I can also create hybrid combinations.</p>
+  </div>
+
+  <div class="designs">
+    <a href="preview-design-a.html" class="design-card design-a" target="_blank">
+      <div class="design-preview">📱</div>
+      <div class="design-info">
+        <div class="tag">Design A</div>
+        <h3>Material You</h3>
+        <p>Clean Material 3 aesthetic with teal brand color, dynamic color support, rounded cards, and subtle elevation. Feels native Android.</p>
+        <div class="traits">
+          <span class="trait">Teal accent</span>
+          <span class="trait">Rounded corners</span>
+          <span class="trait">Light mode</span>
+          <span class="trait">Elevated cards</span>
+        </div>
+      </div>
+    </a>
+
+    <a href="preview-design-b.html" class="design-card design-b" target="_blank">
+      <div class="design-preview">⬜</div>
+      <div class="design-info">
+        <div class="tag">Design B</div>
+        <h3>Minimal Clean</h3>
+        <p>Minimalist with muted palette, thin borders, sharp corners, maximum whitespace. Inspired by clean productivity apps like Things and Linear.</p>
+        <div class="traits">
+          <span class="trait">Monochrome</span>
+          <span class="trait">Sharp corners</span>
+          <span class="trait">Light mode</span>
+          <span class="trait">Thin borders</span>
+        </div>
+      </div>
+    </a>
+
+    <a href="preview-design-c.html" class="design-card design-c" target="_blank">
+      <div class="design-preview">🔥</div>
+      <div class="design-info">
+        <div class="tag">Design C</div>
+        <h3>Bold Vibrant</h3>
+        <p>Dark theme with vibrant orange accent, glassmorphism cards, bold typography, and energetic feel. Inspired by modern dark-mode-first apps.</p>
+        <div class="traits">
+          <span class="trait">Dark mode</span>
+          <span class="trait">Orange accent</span>
+          <span class="trait">Glass cards</span>
+          <span class="trait">Bold type</span>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="comparison">
+    <h2>Design Comparison</h2>
+    <table class="comparison-table">
+      <thead>
+        <tr>
+          <th>Aspect</th>
+          <th class="design-a">Design A: Material You</th>
+          <th class="design-b">Design B: Minimal Clean</th>
+          <th class="design-c">Design C: Bold Vibrant</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Theme</td>
+          <td>Light (dynamic color)</td>
+          <td>Light only</td>
+          <td>Dark (with light option)</td>
+        </tr>
+        <tr>
+          <td>Primary Color</td>
+          <td>Teal #006D77</td>
+          <td>Black #212529</td>
+          <td>Orange #FF6B35</td>
+        </tr>
+        <tr>
+          <td>Card Style</td>
+          <td>Rounded 16px, elevation</td>
+          <td>Sharp 8px, thin border</td>
+          <td>Rounded 16px, glassmorphism</td>
+        </tr>
+        <tr>
+          <td>Typography</td>
+          <td>Google Sans / Roboto</td>
+          <td>Inter (clean)</td>
+          <td>Poppins (bold)</td>
+        </tr>
+        <tr>
+          <td>FAB Style</td>
+          <td>Rounded square (16px)</td>
+          <td>Pill (24px radius)</td>
+          <td>Rounded square (18px)</td>
+        </tr>
+        <tr>
+          <td>Best For</td>
+          <td>Android-native feel, familiarity</td>
+          <td>Distraction-free, productivity focus</td>
+          <td>Personal style, visual impact</td>
+        </tr>
+        <tr>
+          <td>Accessibility</td>
+          <td>High (Material 3 defaults)</td>
+          <td>High (high contrast)</td>
+          <td>Medium (dark theme)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <p>IRCTC Booking Reminder — UI/UX Design Previews | All designs are interactive HTML mockups</p>
+  </div>
+</body>
+</html>
