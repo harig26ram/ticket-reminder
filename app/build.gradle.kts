@@ -130,6 +130,9 @@ dependencies {
     // MapLibre GL for live tracking maps (OpenFreeMap tiles).
     implementation(libs.maplibre.android)
 
+    // Google Play Services Location for GPS tracking.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.room.testing)
