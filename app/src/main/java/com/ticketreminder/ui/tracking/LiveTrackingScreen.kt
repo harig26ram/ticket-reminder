@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,7 @@ import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
+import com.ticketreminder.ui.tracking.LiveTrackingMap
 import kotlinx.coroutines.delay
 
 /**
@@ -165,6 +167,17 @@ fun LiveTrackingScreen(
                     // Live status card
                     item {
                         LiveStatusCard(position = position)
+                    }
+
+                    // Map view
+                    item {
+                        LiveTrackingMap(
+                            stations = success.stations,
+                            currentPosition = position,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(240.dp),
+                        )
                     }
 
                     // Progress bar
