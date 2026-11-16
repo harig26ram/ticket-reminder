@@ -43,10 +43,16 @@ import com.ticketreminder.ui.detail.TripDetailScreen
 import com.ticketreminder.ui.editor.RouteEditorScreen
 import com.ticketreminder.ui.newtrip.NewTripScreen
 import com.ticketreminder.ui.onboarding.OnboardingScreen
+import com.ticketreminder.tracking.CompositeTrackingSource
+import com.ticketreminder.tracking.LiveTrackingSource
+import com.ticketreminder.tracking.NtesTrackingSource
+import com.ticketreminder.tracking.RailRadarTrackingSource
 import com.ticketreminder.ui.routes.RoutesScreen
 import com.ticketreminder.ui.settings.SettingsScreen
+import com.ticketreminder.ui.tracking.LiveTrackingScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -167,9 +173,47 @@ fun AppNavHost(
             TripDetailScreen(
                 tripId = tripId,
                 onBack = { navController.popBackStack() },
+                onTrack = { navController.navigate("liveTracking/$tripId") },
                 appDao = appDao,
                 clock = clock,
             )
+        }
+
+        // liveTracking/{tripId} — live train tracking screen
+        composable(
+            route = "liveTracking/{tripId}",
+            arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
+        ) { backStackEntry ->
+            val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
+            var trip by remember { mutableStateOf<com.ticketreminder.data.Trip?>(null) }
+            var route by remember { mutableStateOf<com.ticketreminder.data.Route?>(null) }
+            LaunchedEffect(tripId) {
+                scope.launch(Dispatchers.IO) {
+                    trip = appDao.observeTrip(tripId).first()
+                    trip?.let { t ->
+                        route = appDao.routeById(t.routeId)
+                    }
+                }
+            }
+            val t = trip
+            val r = route
+            if (t != null && r != null) {
+                LiveTrackingScreen(
+                    trainNumber = r.trainNumber,
+                    trainName = r.name,
+                    journeyDate = t.journeyDate.toString(),
+                    onBack = { navController.popBackStack() },
+                    trackingSource = container.trackingSource,
+                )
+            } else {
+                // Loading
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+            }
         }
 
         // settings

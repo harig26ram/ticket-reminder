@@ -91,6 +91,7 @@ import java.util.concurrent.TimeUnit
 fun TripDetailScreen(
     tripId: Long,
     onBack: () -> Unit,
+    onTrack: () -> Unit = {},
     appDao: AppDao,
     clock: Clock,
 ) {
@@ -262,6 +263,26 @@ fun TripDetailScreen(
             item {
                 currentRoute?.let { r ->
                     JourneySummaryCard(route = r)
+                }
+            }
+
+            // Live Track button
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onTrack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("📍", style = MaterialTheme.typography.labelLarge)
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+                        Text("Live Track", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }

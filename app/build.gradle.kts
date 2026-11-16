@@ -127,6 +127,9 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 
+    // MapLibre GL for live tracking maps (OpenFreeMap tiles).
+    implementation(libs.maplibre.android)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.room.testing)

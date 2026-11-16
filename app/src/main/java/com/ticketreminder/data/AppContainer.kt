@@ -82,6 +82,15 @@ class AppContainer(context: Context) {
         apiKey = appContext.getString(com.ticketreminder.R.string.railradar_api_key),
     )
 
+    /** Live tracking source: RailRadar first, on failure fall back to NTES. */
+    val trackingSource: com.ticketreminder.tracking.LiveTrackingSource =
+        com.ticketreminder.tracking.CompositeTrackingSource(
+            listOf(
+                com.ticketreminder.tracking.RailRadarTrackingSource(httpClient, json),
+                com.ticketreminder.tracking.NtesTrackingSource(httpClient),
+            )
+        )
+
     /** Composite: erail first, on failure fall back to RailRadar. */
     val scheduleSource: TrainDataSource = object : TrainDataSource {
         override suspend fun searchTrains(query: String) =
