@@ -175,10 +175,10 @@ sealed interface WidgetState {
 @GlanceComposable
 @Composable
 fun BookingWidgetContent(widgetState: WidgetState) {
-    val primaryColor = ColorProvider(Color(0xFFFF6B35))
-    val secondaryColor = ColorProvider(Color(0xFF90A4AE))
+    val primaryColor = ColorProvider(Color(0xFF6366F1))
+    val secondaryColor = ColorProvider(Color(0xFF8E8E93))
     val whiteColor = ColorProvider(Color.White)
-    val backgroundColor = ColorProvider(Color(0xFF1B263B))
+    val backgroundColor = ColorProvider(Color(0xFF0A0A0A))
 
     Column(
         horizontalAlignment = Alignment.Start,

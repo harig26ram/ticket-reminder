@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Tracking — IRCTC Booking Reminder</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #000; color: #F5F5F5; min-height: 100vh; padding: 32px; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  h1 { font-size: 32px; font-weight: 800; color: #FFFFFF; margin-bottom: 4px; letter-spacing: -0.8px; }
+  .subtitle { color: #8E8E93; font-size: 14px; margin-bottom: 40px; max-width: 700px; line-height: 1.6; }
+  .screens { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 48px; }
+  .phone { width: 375px; background: #000; border-radius: 44px; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.08); flex-shrink: 0; position: relative; }
+  .phone-bar { height: 54px; background: rgba(0,0,0,0.5); backdrop-filter: blur(40px) saturate(200%); -webkit-backdrop-filter: blur(40px) saturate(200%); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; color: #8E8E93; font-size: 13px; font-weight: 600; position: relative; z-index: 10; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .phone-content { padding: 0; min-height: 720px; position: relative; background: #0a0a0a; overflow: hidden; }
+  .phone-content::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 240px; background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.1) 0%, transparent 60%); pointer-events: none; z-index: 0; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,0.4); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .top-bar h2 { font-size: 28px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.8px; }
+  .top-bar .action { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; border: 1px solid rgba(255,255,255,0.06); transition: background 0.2s; }
+  .top-bar .action:hover { background: rgba(255,255,255,0.12); }
+  .scroll-content { padding: 16px 20px 90px; position: relative; z-index: 1; }
+  .section-header { font-size: 12px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 1.2px; margin: 20px 0 10px; }
+  .section-header:first-child { margin-top: 0; }
+  .glass-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: rgba(255,255,255,0.04); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 16px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.06); transition: all 0.2s ease; cursor: pointer; }
+  .glass-row:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.1); }
+  .glass-row .icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .glass-row .content { flex: 1; min-width: 0; }
+  .glass-row .title { font-size: 15px; font-weight: 600; color: #FFFFFF; letter-spacing: -0.2px; }
+  .glass-row .subtitle { font-size: 12px; color: #8E8E93; margin-top: 2px; }
+  .glass-row .trailing { color: #636366; font-size: 14px; }
+  .train-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.25); border-radius: 8px; padding: 3px 10px; font-size: 12px; font-weight: 700; color: #818CF8; font-variant-numeric: tabular-nums; }
+  .route-pill { display: inline-flex; align-items: center; gap: 3px; background: rgba(255,255,255,0.06); border-radius: 12px; padding: 3px 8px; font-size: 11px; color: #8E8E93; }
+  .route-pill .arrow { color: #48484A; font-size: 9px; }
+  .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; border: none; padding: 14px 24px; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(99,102,241,0.3); width: 100%; }
+  .btn-secondary { background: rgba(255,255,255,0.06); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.1); padding: 14px 24px; border-radius: 14px; font-size: 14px; font-weight: 500; cursor: pointer; backdrop-filter: blur(8px); width: 100%; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 11px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .form-input { background: rgba(255,255,255,0.04); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 14px; color: #FFFFFF; font-size: 14px; font-family: inherit; width: 100%; outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: rgba(99,102,241,0.5); box-shadow: 0 0 0 2px rgba(99,102,241,0.15); }
+  .nav-bar { position: sticky; bottom: 0; left: 0; right: 0; height: 72px; background: rgba(0,0,0,0.5); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); border-top: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 10; padding-bottom: 8px; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #636366; font-size: 10px; font-weight: 500; cursor: pointer; padding: 4px 16px; border-radius: 8px; transition: color 0.2s; }
+  .nav-item.active { color: #818CF8; }
+  .nav-item .icon { font-size: 22px; }
+  .screen-label { font-size: 11px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+  .row { display: flex; gap: 24px; margin-bottom: 48px; align-items: flex-start; flex-wrap: wrap; }
+  .section-title { font-size: 20px; font-weight: 800; color: #FFFFFF; margin: 40px 0 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); letter-spacing: -0.3px; }
+  .section-title:first-of-type { margin-top: 0; }
+  .top-app-bar { display: flex; align-items: center; gap: 12px; padding: 16px 0; }
+  .top-app-bar h2 { font-size: 28px; font-weight: 700; color: #FFFFFF; flex: 1; letter-spacing: -0.5px; }
+  .top-app-bar .back { font-size: 20px; cursor: pointer; color: #8E8E93; }
+  .fab { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 300; cursor: pointer; box-shadow: 0 4px 16px rgba(99,102,241,0.3); }
+  .card { background: rgba(255,255,255,0.04); backdrop-filter: blur(12px); border-radius: 16px; padding: 16px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.06); }
+  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .train-name { font-size: 16px; font-weight: 600; color: #FFFFFF; flex: 1; }
+  .route-line { font-size: 13px; color: #8E8E93; display: flex; align-items: center; gap: 6px; }
+  .route-line .arrow { color: #6366f1; }
+  .badges { display: flex; gap: 6px; margin-top: 8px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 6px; }
+  .screen-label { font-size: 11px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+  .row { display: flex; gap: 24px; margin-bottom: 48px; align-items: flex-start; flex-wrap: wrap; }
+  .phone { width: 360px; background: #0a0a0a; border-radius: 40px; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06); flex-shrink: 0; position: relative; }
+  .phone::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 200px; background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.12) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+  .phone-bar { height: 50px; background: rgba(0,0,0,0.3); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; color: #8E8E93; font-size: 13px; font-weight: 500; position: relative; z-index: 10; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .phone-content { padding: 16px 20px 80px; min-height: 680px; position: relative; z-index: 1; }
+
+  /* Live tracking specific styles */
+  .map-container { width: 100%; height: 280px; background: linear-gradient(180deg, #0a1628 0%, #0d1b2a 100%); border-radius: 20px; position: relative; overflow: hidden; margin-bottom: 16px; border: 1px solid rgba(99,102,241,0.15); }
+  .map-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(99,102,241,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.05) 1px, transparent 1px); background-size: 30px 30px; }
+  .map-route { position: absolute; top: 50%; left: 10%; right: 10%; height: 2px; background: linear-gradient(90deg, rgba(99,102,241,0.3) 0%, rgba(99,102,241,0.8) 50%, rgba(99,102,241,0.3) 100%); transform: translateY(-50%); }
+  .map-station { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #48484A; border: 2px solid #636366; transform: translate(-50%, -50%); }
+  .map-station.passed { background: #22c55e; border-color: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.4); }
+  .map-station.current { background: #818CF8; border-color: #818CF8; box-shadow: 0 0 16px rgba(99,102,241,0.6), 0 0 0 4px rgba(99,102,241,0.2); width: 12px; height: 12px; }
+  .map-train { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 20px; filter: drop-shadow(0 0 8px rgba(99,102,241,0.6)); }
+  .map-label { position: absolute; font-size: 9px; color: #8E8E93; transform: translateX(-50%); white-space: nowrap; }
+  .map-overlay { position: absolute; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.6); backdrop-filter: blur(20px); border-radius: 12px; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; }
+  .map-overlay .status { font-size: 12px; font-weight: 600; color: #22c55e; }
+  .map-overlay .speed { font-size: 11px; color: #8E8E93; }
+
+  /* Timeline */
+  .timeline-item { display: flex; gap: 12px; padding: 12px 0; position: relative; }
+  .timeline-item::before { content: ''; position: absolute; left: 19px; top: 32px; bottom: -12px; width: 2px; background: rgba(255,255,255,0.08); }
+  .timeline-item:last-child::before { display: none; }
+  .timeline-dot { width: 12px; height: 12px; border-radius: 50%; background: #48484A; border: 2px solid #636366; flex-shrink: 0; margin-top: 4px; position: relative; z-index: 1; }
+  .timeline-dot.passed { background: #22c55e; border-color: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.3); }
+  .timeline-dot.current { background: #818CF8; border-color: #818CF8; box-shadow: 0 0 12px rgba(99,102,241,0.5); width: 14px; height: 14px; margin-left: -1px; }
+  .timeline-dot.upcoming { background: #48484A; border-color: #636366; }
+  .timeline-content { flex: 1; min-width: 0; }
+  .timeline-station { font-size: 14px; font-weight: 600; color: #FFFFFF; }
+  .timeline-station.current { color: #818CF8; }
+  .timeline-station.passed { color: #8E8E93; }
+  .timeline-time { font-size: 12px; color: #8E8E93; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .timeline-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
+  .timeline-badge.on-time { background: rgba(34,197,94,0.12); color: #22c55e; }
+  .timeline-badge.delayed { background: rgba(239,68,68,0.12); color: #ef4444; }
+  .timeline-badge.current { background: rgba(99,102,241,0.12); color: #818CF8; }
+
+  /* Live status card */
+  .live-status { background: rgba(99,102,241,0.08); backdrop-filter: blur(20px); border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid rgba(99,102,241,0.15); }
+  .live-status-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .live-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.5); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .live-status-title { font-size: 13px; font-weight: 600; color: #22c55e; }
+  .live-status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .live-status-item { }
+  .live-status-label { font-size: 10px; color: #636366; text-transform: uppercase; letter-spacing: 0.5px; }
+  .live-status-value { font-size: 16px; font-weight: 700; color: #FFFFFF; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .live-status-value.delayed { color: #ef4444; }
+
+  .screen-label { font-size: 11px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+  .row { display: flex; gap: 24px; margin-bottom: 48px; align-items: flex-start; flex-wrap: wrap; }
+  .phone { width: 375px; background: #0a0a0a; border-radius: 40px; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06); flex-shrink: 0; position: relative; }
+  .phone::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 200px; background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.1) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+  .phone-bar { height: 50px; background: rgba(0,0,0,0.3); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; color: #8E8E93; font-size: 13px; font-weight: 500; position: relative; z-index: 10; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .phone-content { padding: 0; min-height: 720px; position: relative; z-index: 1; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; position: sticky; top: 0; z-index: 5; background: rgba(0,0,0,0.4); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .top-bar h2 { font-size: 24px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.5px; }
+  .top-bar .action { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; border: 1px solid rgba(255,255,255,0.06); }
+  .scroll-content { padding: 16px 20px 90px; position: relative; z-index: 1; }
+  .nav-bar { position: sticky; bottom: 0; left: 0; right: 0; height: 72px; background: rgba(0,0,0,0.5); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); border-top: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 10; padding-bottom: 8px; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #636366; font-size: 10px; font-weight: 500; cursor: pointer; padding: 4px 16px; border-radius: 8px; transition: color 0.2s; }
+  .nav-item.active { color: #818CF8; }
+  .nav-item .icon { font-size: 22px; }
+  .screen-label { font-size: 11px; font-weight: 600; color: #636366; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+  .row { display: flex; gap: 24px; margin-bottom: 48px; align-items: flex-start; flex-wrap: wrap; }
+  .section-title { font-size: 20px; font-weight: 800; color: #FFFFFF; margin: 40px 0 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); letter-spacing: -0.3px; }
+  .section-title:first-of-type { margin-top: 0; }
+  .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; border: none; padding: 14px 24px; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(99,102,241,0.3); width: 100%; }
+  .btn-secondary { background: rgba(255,255,255,0.06); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.1); padding: 14px 24px; border-radius: 14px; font-size: 14px; font-weight: 500; cursor: pointer; backdrop-filter: blur(8px); width: 100%; }
+  .glass-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: rgba(255,255,255,0.04); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 16px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.06); transition: all 0.2s ease; cursor: pointer; }
+  .glass-row:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.1); }
+  .glass-row .icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .glass-row .content { flex: 1; min-width: 0; }
+  .glass-row .title { font-size: 15px; font-weight: 600; color: #FFFFFF; letter-spacing: -0.2px; }
+  .glass-row .subtitle { font-size: 12px; color: #8E8E93; margin-top: 2px; }
+  .glass-row .trailing { color: #636366; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Live Tracking — IRCTC Booking Reminder</h1>
+<p class="subtitle">Real-time train tracking with live position, delay status, station-by-station timeline, and ETA. Inspired by "Where is my train" and NTES, but with premium Liquid Glass design.</p>
+
+<div class="row">
+  <!-- Screen 1: Live Tracking Map + Status -->
+  <div>
+    <div class="screen-label">1. Live Tracking — Map View</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋 85%</span></div>
+      <div class="phone-content">
+        <div class="top-bar">
+          <div class="action">←</div>
+          <h2>Live Tracking</h2>
+          <div class="action">🔄</div>
+        </div>
+        <div class="scroll-content" style="padding-top:8px;">
+          <!-- Train info header -->
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+            <div class="train-chip">12009</div>
+            <div style="font-size:16px;font-weight:700;color:#FFFFFF;">Shatabdi Exp</div>
+          </div>
+          <div style="font-size:12px;color:#8E8E93;margin-bottom:16px;">CBE → MAS • 25 Dec 2026 • 3A</div>
+
+          <!-- Live status card -->
+          <div class="live-status">
+            <div class="live-status-header">
+              <div class="live-status-dot"></div>
+              <div class="live-status-title">Live — Running 15 min late</div>
+            </div>
+            <div class="live-status-grid">
+              <div class="live-status-item">
+                <div class="live-status-label">Current Station</div>
+                <div class="live-status-value">Borivali (BVI)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Next Station</div>
+                <div class="live-status-value">Vapi (VAPI)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Speed</div>
+                <div class="live-status-value">72 km/h</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Delay</div>
+                <div class="live-status-value delayed">+15 min</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Map -->
+          <div class="map-container">
+            <div class="map-grid"></div>
+            <div class="map-route"></div>
+            <!-- Passed stations -->
+            <div class="map-station passed" style="left:15%;top:50%;"></div>
+            <div class="map-station passed" style="left:30%;top:50%;"></div>
+            <!-- Current station -->
+            <div class="map-station current" style="left:45%;top:50%;"></div>
+            <!-- Upcoming stations -->
+            <div class="map-station" style="left:60%;top:50%;"></div>
+            <div class="map-station" style="left:75%;top:50%;"></div>
+            <div class="map-station" style="left:90%;top:50%;"></div>
+            <!-- Train icon -->
+            <div class="map-train" style="left:45%;top:50%;">🚂</div>
+            <!-- Labels -->
+            <div class="map-label" style="left:15%;top:65%;">CBE</div>
+            <div class="map-label" style="left:45%;top:30%;">BVI</div>
+            <div class="map-label" style="left:90%;top:65%;">MAS</div>
+            <!-- Overlay -->
+            <div class="map-overlay">
+              <div class="status">● Live</div>
+              <div class="speed">Updated 2 min ago</div>
+            </div>
+          </div>
+
+          <!-- Station timeline -->
+          <div class="section-header">Station Timeline</div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Mumbai Central (MMCT)</div>
+              <div class="timeline-time">Dep 06:20 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Borivali (BVI)</div>
+              <div class="timeline-time">Arr 06:43 • Dep 06:45 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot current"></div>
+            <div class="timeline-content">
+              <div class="timeline-station current">Vapi (VAPI)</div>
+              <div class="timeline-time">Arr 08:05 • Dep 08:07 (+15 min delay)</div>
+            </div>
+            <div class="timeline-badge current">Current</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Surat (ST)</div>
+              <div class="timeline-time">Arr 09:21 • Dep 09:24 (ETA +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Vadodara Jn (BRC)</div>
+              <div class="timeline-time">Arr 10:54 • Dep 10:59 (ETA +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Ahmedabad Jn (ADI)</div>
+              <div class="timeline-time">Arr 12:40 (ETA 12:55, +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+        </div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item"><div class="icon">📋</div>Routes</div>
+        <div class="nav-item active"><div class="icon">🚂</div>Track</div>
+        <div class="nav-item"><div class="icon">⚙️</div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 2: Live Tracking — Compact (no map) -->
+  <div>
+    <div class="screen-label">2. Live Tracking — Compact View</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋 85%</span></div>
+      <div class="phone-content">
+        <div class="top-bar">
+          <div class="action">←</div>
+          <h2>Live Tracking</h2>
+          <div class="action">🔄</div>
+        </div>
+        <div class="scroll-content" style="padding-top:8px;">
+          <!-- Train header -->
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+            <div class="train-chip">12009</div>
+            <div>
+              <div style="font-size:18px;font-weight:700;color:#FFFFFF;">Shatabdi Exp</div>
+              <div style="font-size:12px;color:#8E8E93;">CBE → MAS • 25 Dec 2026</div>
+            </div>
+          </div>
+
+          <!-- Live status card -->
+          <div class="live-status">
+            <div class="live-status-header">
+              <div class="live-status-dot"></div>
+              <div class="live-status-title">Live — Running 15 min late</div>
+            </div>
+            <div class="live-status-grid">
+              <div class="live-status-item">
+                <div class="live-status-label">Current Station</div>
+                <div class="live-status-value">Borivali (BVI)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Next Station</div>
+                <div class="live-status-value">Vapi (VAPI)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Speed</div>
+                <div class="live-status-value">72 km/h</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Delay</div>
+                <div class="live-status-value delayed">+15 min</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress bar -->
+          <div style="margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:11px;color:#8E8E93;">MMCT</span>
+              <span style="font-size:11px;color:#8E8E93;">ADI</span>
+            </div>
+            <div style="height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;">
+              <div style="width:35%;height:100%;background:linear-gradient(90deg,#6366f1,#8b5cf6);border-radius:3px;box-shadow:0 0 8px rgba(99,102,241,0.4);"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;">
+              <span style="font-size:10px;color:#636366;">35% complete</span>
+              <span style="font-size:10px;color:#636366;">~4h 20m remaining</span>
+            </div>
+          </div>
+
+          <!-- Station timeline -->
+          <div class="section-header">Station Timeline</div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Mumbai Central (MMCT)</div>
+              <div class="timeline-time">Dep 06:20 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Borivali (BVI)</div>
+              <div class="timeline-time">Arr 06:43 • Dep 06:45 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot current"></div>
+            <div class="timeline-content">
+              <div class="timeline-station current">Vapi (VAPI)</div>
+              <div class="timeline-time">Arr 08:05 • Dep 08:07 (+15 min delay)</div>
+            </div>
+            <div class="timeline-badge current">Current</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Surat (ST)</div>
+              <div class="timeline-time">Arr 09:21 • Dep 09:24 (ETA +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Vadodara Jn (BRC)</div>
+              <div class="timeline-time">Arr 10:54 • Dep 10:59 (ETA +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Ahmedabad Jn (ADI)</div>
+              <div class="timeline-time">Arr 12:40 (ETA 12:55, +15 min)</div>
+            </div>
+            <div class="timeline-badge delayed">+15 min</div>
+          </div>
+        </div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item"><div class="icon">📋</div>Routes</div>
+        <div class="nav-item active"><div class="icon">🚂</div>Track</div>
+        <div class="nav-item"><div class="icon">⚙️</div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 3: On-Time (no delay) -->
+  <div>
+    <div class="screen-label">3. Live Tracking — On Time</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋 85%</span></div>
+      <div class="phone-content">
+        <div class="top-bar">
+          <div class="action">←</div>
+          <h2>Live Tracking</h2>
+          <div class="action">🔄</div>
+        </div>
+        <div class="scroll-content" style="padding-top:8px;">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+            <div class="train-chip">12621</div>
+            <div>
+              <div style="font-size:18px;font-weight:700;color:#FFFFFF;">Tamil Nadu Exp</div>
+              <div style="font-size:12px;color:#8E8E93;">MAS → NDLS • 26 Dec 2026</div>
+            </div>
+          </div>
+
+          <div class="live-status" style="background:rgba(34,197,94,0.08);border-color:rgba(34,197,94,0.15);">
+            <div class="live-status-header">
+              <div class="live-status-dot"></div>
+              <div class="live-status-title" style="color:#22c55e;">Live — Running on time</div>
+            </div>
+            <div class="live-status-grid">
+              <div class="live-status-item">
+                <div class="live-status-label">Current Station</div>
+                <div class="live-status-value">Nagpur (NGP)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Next Station</div>
+                <div class="live-status-value">Bhopal (BPL)</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Speed</div>
+                <div class="live-status-value">85 km/h</div>
+              </div>
+              <div class="live-status-item">
+                <div class="live-status-label">Delay</div>
+                <div class="live-status-value" style="color:#22c55e;">On time</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:11px;color:#8E8E93;">MAS</span>
+              <span style="font-size:11px;color:#8E8E93;">NDLS</span>
+            </div>
+            <div style="height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;">
+              <div style="width:52%;height:100%;background:linear-gradient(90deg,#6366f1,#22c55e);border-radius:3px;box-shadow:0 0 8px rgba(34,197,94,0.3);"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;">
+              <span style="font-size:10px;color:#636366;">52% complete</span>
+              <span style="font-size:10px;color:#636366;">~8h 30m remaining</span>
+            </div>
+          </div>
+
+          <div class="section-header">Station Timeline</div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Chennai Central (MAS)</div>
+              <div class="timeline-time">Dep 19:15 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Vijayawada (BZA)</div>
+              <div class="timeline-time">Arr 02:30 • Dep 02:40 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot passed"></div>
+            <div class="timeline-content">
+              <div class="timeline-station passed">Nagpur (NGP)</div>
+              <div class="timeline-time">Arr 12:15 • Dep 12:25 (On time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot current"></div>
+            <div class="timeline-content">
+              <div class="timeline-station current">Bhopal (BPL)</div>
+              <div class="timeline-time">Arr 17:45 • Dep 17:55 (On time)</div>
+            </div>
+            <div class="timeline-badge current">Current</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">Jhansi (JHS)</div>
+              <div class="timeline-time">Arr 20:30 • Dep 20:35 (ETA on time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot upcoming"></div>
+            <div class="timeline-content">
+              <div class="timeline-station">New Delhi (NDLS)</div>
+              <div class="timeline-time">Arr 06:30 (ETA on time)</div>
+            </div>
+            <div class="timeline-badge on-time">On time</div>
+          </div>
+        </div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item"><div class="icon">📋</div>Routes</div>
+        <div class="nav-item active"><div class="icon">🚂</div>Track</div>
+        <div class="nav-item"><div class="icon">⚙️</div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 4: Live Tracking — No Data / Offline -->
+  <div>
+    <div class="screen-label">4. Live Tracking — Offline</div>
+    <div class="phone">
+      <div class="phone-bar"><span>9:41</span><span>🔋 85%</span></div>
+      <div class="phone-content">
+        <div class="top-bar">
+          <div class="action">←</div>
+          <h2>Live Tracking</h2>
+          <div class="action">🔄</div>
+        </div>
+        <div class="scroll-content" style="padding-top:8px;">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+            <div class="train-chip">12951</div>
+            <div>
+              <div style="font-size:18px;font-weight:700;color:#FFFFFF;">Mumbai Rajdhani</div>
+              <div style="font-size:12px;color:#8E8E93;">BCT → NDLS • 27 Dec 2026</div>
+            </div>
+          </div>
+
+          <div style="text-align:center;padding:48px 24px;">
+            <div style="font-size:48px;margin-bottom:16px;opacity:0.4;">📡</div>
+            <div style="font-size:16px;font-weight:600;color:#FFFFFF;margin-bottom:8px;">No live data</div>
+            <div style="font-size:13px;color:#8E8E93;line-height:1.6;margin-bottom:24px;">Unable to fetch live position. Check your internet connection and try again.</div>
+            <button class="btn-primary" style="max-width:200px;margin:0 auto;">Retry</button>
+          </div>
+
+          <div class="section-header">Last Known Position</div>
+          <div class="glass-row">
+            <div class="icon" style="background:rgba(99,102,241,0.12);">📍</div>
+            <div class="content">
+              <div class="title">Ratlam Junction (RTM)</div>
+              <div class="subtitle">Last updated 45 min ago • 65 km/h</div>
+            </div>
+            <div class="trailing">›</div>
+          </div>
+          <div class="glass-row">
+            <div class="icon" style="background:rgba(99,102,241,0.12);">🕐</div>
+            <div class="content">
+              <div class="title">Estimated Arrival</div>
+              <div class="subtitle">NDLS at 08:45 (+20 min delay)</div>
+            </div>
+            <div class="trailing">›</div>
+          </div>
+        </div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item"><div class="icon">📋</div>Routes</div>
+        <div class="nav-item active"><div class="icon">🚂</div>Track</div>
+        <div class="nav-item"><div class="icon">⚙️</div>Settings</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center;padding:32px;color:#636366;font-size:12px;border-top:1px solid rgba(255,255,255,0.06);margin-top:32px;">
+  <p>Live Tracking — IRCTC Booking Reminder | Liquid Glass design with real-time train position, delay status, and station timeline</p>
+  <p style="margin-top:8px;">Map view • Compact view • On-time status • Offline fallback • Station-by-station ETA</p>
+</div>
+
+</body>
+</html>

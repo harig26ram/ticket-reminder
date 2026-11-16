@@ -146,7 +146,7 @@ fun RouteCard(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .background(MaterialTheme.colorScheme.errorContainer), // Background for swipe reveal
+                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)), // Background for swipe reveal
         ) {
             // Background delete icon (revealed during swipe)
             Box(
@@ -163,7 +163,7 @@ fun RouteCard(
                 )
             }
 
-            // Foreground card with swipe gesture — glassmorphism style (Design C)
+            // Foreground card with swipe gesture — Clean Transit style
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -184,13 +184,13 @@ fun RouteCard(
                     )
                     .clickable { onClick() },
                 colors = CardDefaults.cardColors(
-                    containerColor = Color(0x0F_FFFFFF), // rgba(255,255,255,0.06)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    Color(0x14_FFFFFF) // rgba(255,255,255,0.08)
+                    MaterialTheme.colorScheme.outlineVariant,
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

@@ -13,67 +13,65 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Design C: Bold Vibrant — Dark-mode-first with vibrant orange accent.
+ * Clean Transit — Design C refined.
  *
- * Brand seed: #FF6B35 (orange)
- * Dark background: #1B263B
- * Surface: #1B263B with glassmorphism (alpha 0.06)
+ * Inspired by Citymapper + BitChord + Apple Music.
+ * Pure black background, indigo accent (#6366f1), frosted glass nav bar.
  *
  * - On Android 12+ (API 31+): uses dynamic color schemes
  *   with BrandSeed as the seed.
  * - On older Android: uses Material 3 default dark/light schemes
  *   generated from BrandSeed.
- * - Respects system theme via isSystemInDarkTheme, but defaults
- *   to dark mode when no preference is set.
+ * - Respects system theme via isSystemInDarkTheme.
  */
-private val BrandSeed = Color(0xFFFF6B35)
+private val BrandSeed = Color(0xFF6366F1)
 
-// Dark scheme — primary palette
+// Dark scheme — Clean Transit palette
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFFFF6B35),
+    primary = Color(0xFF6366F1),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF3D2010),
-    onPrimaryContainer = Color(0xFFFFDCC8),
-    secondary = Color(0xFFFF8A50),
+    primaryContainer = Color(0xFF1E1B4B),
+    onPrimaryContainer = Color(0xFFC7D2FE),
+    secondary = Color(0xFF818CF8),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF3D2818),
-    onSecondaryContainer = Color(0xFFFFDCC8),
-    tertiary = Color(0xFFFFD700),
-    onTertiary = Color(0xFF3D3500),
-    tertiaryContainer = Color(0xFF3D3500),
-    onTertiaryContainer = Color(0xFFFFF0C0),
-    background = Color(0xFF1B263B),
+    secondaryContainer = Color(0xFF1E1B4B),
+    onSecondaryContainer = Color(0xFFC7D2FE),
+    tertiary = Color(0xFF22C55E),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFF052E16),
+    onTertiaryContainer = Color(0xFFBBF7D0),
+    background = Color(0xFF000000),
     onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF1B263B),
+    surface = Color(0xFF0A0A0A),
     onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF243447),
-    onSurfaceVariant = Color(0xFF90A4AE),
-    outline = Color(0xFF546E7A),
-    outlineVariant = Color(0xFF2C3E50),
-    error = Color(0xFFCF6679),
-    onError = Color(0xFF000000),
+    surfaceVariant = Color(0xFF1C1C1E),
+    onSurfaceVariant = Color(0xFF8E8E93),
+    outline = Color(0xFF3A3A3C),
+    outlineVariant = Color(0xFF2C2C2E),
+    error = Color(0xFFEF4444),
+    onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFF3D1515),
     onErrorContainer = Color(0xFFFFB4AB),
 )
 
-// Light scheme — for users who prefer light mode
+// Light scheme
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFFE65100),
+    primary = Color(0xFF4F46E5),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDCC8),
-    onPrimaryContainer = Color(0xFF3D1500),
-    secondary = Color(0xFFFF8A50),
+    primaryContainer = Color(0xFFE0E7FF),
+    onPrimaryContainer = Color(0xFF1E1B4B),
+    secondary = Color(0xFF6366F1),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFFDCC8),
-    onSecondaryContainer = Color(0xFF3D2818),
-    tertiary = Color(0xFFB8860B),
+    secondaryContainer = Color(0xFFE0E7FF),
+    onSecondaryContainer = Color(0xFF1E1B4B),
+    tertiary = Color(0xFF16A34A),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFF0C0),
-    onTertiaryContainer = Color(0xFF3D3500),
+    tertiaryContainer = Color(0xFFDCFCE7),
+    onTertiaryContainer = Color(0xFF052E16),
     background = Color(0xFFF8F9FA),
-    onBackground = Color(0xFF1B263B),
+    onBackground = Color(0xFF000000),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1B263B),
+    onSurface = Color(0xFF000000),
     surfaceVariant = Color(0xFFE8EAF0),
     onSurfaceVariant = Color(0xFF546E7A),
     outline = Color(0xFF90A4AE),
