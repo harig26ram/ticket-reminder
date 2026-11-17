@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,16 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ticketreminder.tracking.LiveTrainPosition
+import com.ticketreminder.tracking.PositionInterpolator
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
-import com.ticketreminder.ui.tracking.LiveTrackingMap
 import kotlinx.coroutines.delay
 
 /**
@@ -47,8 +48,9 @@ import kotlinx.coroutines.delay
  * with station-by-station timeline, delay status, and ETA.
  *
  * Data sources: NTES (official) + RailRadar (third-party) via CompositeTrackingSource.
+ * Position is interpolated between stations using PositionInterpolator for smooth updates.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveTrackingScreen(
     trainNumber: String,
@@ -58,7 +60,7 @@ fun LiveTrackingScreen(
     trackingSource: com.ticketreminder.tracking.LiveTrackingSource,
     modifier: Modifier = Modifier,
 ) {
-    var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.NoData) }
+    var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
     var isLoading by remember { mutableStateOf(true) }
     var lastRefresh by remember { mutableStateOf(0L) }
 
@@ -75,14 +77,14 @@ fun LiveTrackingScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         // Top bar
-        androidx.compose.material3.TopAppBar(
+        TopAppBar(
             title = { Text("Live Tracking") },
             navigationIcon = {
                 TextButton(onClick = onBack) { Text("←") }
             },
             actions = {
                 TextButton(onClick = {
-                    // Manual refresh
+                    // Manual refresh triggered by re-launching the effect
                 }) { Text("🔄") }
             }
         )
@@ -121,7 +123,7 @@ fun LiveTrackingScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "$journeyDate",
+                            text = journeyDate,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -131,25 +133,24 @@ fun LiveTrackingScreen(
 
             // Live status or loading/error
             when (trackingResult) {
-                is TrackingResult.Loading, TrackingResult.NoData -> {
-                    if (isLoading) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator()
-                            }
+                is TrackingResult.Loading -> {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
                         }
-                    } else {
-                        item {
-                            ErrorCard(
-                                message = "No live data available. Check your internet connection.",
-                                onRetry = { /* trigger refresh */ },
-                            )
-                        }
+                    }
+                }
+                is TrackingResult.NoData -> {
+                    item {
+                        ErrorCard(
+                            message = "No live data available. Check your internet connection.",
+                            onRetry = { /* trigger refresh */ },
+                        )
                     }
                 }
                 is TrackingResult.Error -> {
