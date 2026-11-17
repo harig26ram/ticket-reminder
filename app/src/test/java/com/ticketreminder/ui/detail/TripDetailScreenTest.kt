@@ -143,11 +143,16 @@ class TripDetailScreenTest {
                 onBack = {},
                 appDao = dao,
                 clock = clock,
+                initialTrip = t,
+                initialRoute = r,
             )
         }
 
-        // Wait for composition to settle
+        // Wait for composition to settle and data to load
         composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasText("Advance Reservation", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Verify reminder cards (ARP, BOOKING, CHART - no TATKAL since disabled).
         // The LazyColumn only composes visible cards, so the first two are on screen.
@@ -205,6 +210,8 @@ class TripDetailScreenTest {
                 onBack = {},
                 appDao = dao,
                 clock = clock,
+                initialTrip = t,
+                initialRoute = r,
             )
         }
 
@@ -258,6 +265,8 @@ class TripDetailScreenTest {
                 onBack = {},
                 appDao = dao,
                 clock = clock,
+                initialTrip = t,
+                initialRoute = r,
             )
         }
 

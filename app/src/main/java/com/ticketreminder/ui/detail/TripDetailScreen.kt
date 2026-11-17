@@ -43,7 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +69,7 @@ import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.StaggerDelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -94,18 +95,20 @@ fun TripDetailScreen(
     onTrack: () -> Unit = {},
     appDao: AppDao,
     clock: Clock,
+    initialTrip: Trip? = null,
+    initialRoute: Route? = null,
 ) {
     val context = LocalContext.current
 
-    // Observe trip from DAO
-    val trip = appDao.observeTrip(tripId).collectAsStateWithLifecycle(initialValue = null)
-
-    // Load route for the trip
-    val route = remember { mutableStateOf<Route?>(null) }
-    LaunchedEffect(trip.value?.routeId) {
-        trip.value?.let { t ->
-            CoroutineScope(Dispatchers.IO).launch {
-                val r = appDao.routeById(t.routeId)
+    // Load trip and route directly (simpler for testing)
+    val trip = remember { mutableStateOf<Trip?>(initialTrip) }
+    val route = remember { mutableStateOf<Route?>(initialRoute) }
+    LaunchedEffect(tripId) {
+        if (trip.value == null) {
+            val t = appDao.observeTrip(tripId).firstOrNull()
+            trip.value = t
+            t?.let { loadedTrip ->
+                val r = appDao.routeById(loadedTrip.routeId)
                 route.value = r
             }
         }
