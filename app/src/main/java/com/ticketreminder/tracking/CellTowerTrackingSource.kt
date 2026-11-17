@@ -88,12 +88,19 @@ class CellTowerTrackingSource(
         }
     }
 
+    @android.annotation.TargetApi(android.os.Build.VERSION_CODES.Q)
     private fun getCellId(cellInfo: CellInfo): String? {
         return when (cellInfo) {
             is CellInfoGsm -> cellInfo.cellIdentity.cid.toString()
             is CellInfoLte -> cellInfo.cellIdentity.ci.toString()
             is CellInfoWcdma -> cellInfo.cellIdentity.cid.toString()
-            is CellInfoNr -> (cellInfo.cellIdentity as android.telephony.CellIdentityNr).nci.toString()
+            is CellInfoNr -> {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    (cellInfo.cellIdentity as android.telephony.CellIdentityNr).nci.toString()
+                } else {
+                    "unknown"
+                }
+            }
             else -> null
         }
     }
