@@ -43,7 +43,7 @@ fun LiveTrackingMap(
             MapView(ctx).apply {
                 getMapAsync { map ->
                     map.setStyle(
-                        Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")
+                        Style.Builder().fromUri("https://tiles.openfreemap.org/styles/dark")
                     ) { style ->
                         // Add station markers
                         addStationMarkers(map, stations, currentPosition)
