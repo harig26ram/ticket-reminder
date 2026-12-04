@@ -28,6 +28,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -235,14 +236,14 @@ fun RouteEditorScreen(
         }
     }
 
+    Column(modifier = Modifier.fillMaxSize()) {
+
     TopAppBar(
         title = { Text(if (routeId != null) "Edit Route" else "New Route") },
         navigationIcon = {
-            Icon(Icons.Default.Close, contentDescription = "Back", modifier = Modifier
-                    .fillMaxSize()
-                    .clickable { onBack() }
-                    .padding(16.dp)
-            )
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.Close, contentDescription = "Back")
+            }
         },
         actions = {
             TextButton(
@@ -290,11 +291,9 @@ fun RouteEditorScreen(
                         },
                         trailingIcon = {
                             if (searchQuery.isNotBlank()) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier
-                                    .fillMaxSize()
-                                    .clickable { searchQuery = ""; searchResults = emptyList(); showDropdown = false }
-                                    .padding(16.dp)
-                                )
+                                IconButton(onClick = { searchQuery = ""; searchResults = emptyList(); showDropdown = false }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear")
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -573,6 +572,8 @@ fun RouteEditorScreen(
             )
         }
     }
+
+    } // wrapper Column: TopAppBar + form share one column so the bar never overlaps the form
 }
 
 /**
