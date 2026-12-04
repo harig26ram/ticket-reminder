@@ -12,13 +12,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,7 +101,7 @@ import androidx.compose.animation.slideOutVertically
  * - Tatkal toggle
  * - Save validates: trainNumber non-empty, dep < arr (overnight not supported), at least one class
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RouteEditorScreen(
     routeId: Long?,
@@ -218,8 +223,13 @@ fun RouteEditorScreen(
     }
 
     // --- Save action ---
+    var showErrors by remember { mutableStateOf(false) }
+
     fun onSaveClick() {
-        if (!isValid) return
+        if (!isValid) {
+            showErrors = true
+            return
+        }
         scope.launch(Dispatchers.IO) {
             val route = Route(
                 id = routeId ?: 0L,
@@ -254,7 +264,6 @@ fun RouteEditorScreen(
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     onSaveClick()
                 },
-                enabled = isValid,
                 modifier = Modifier.padding(end = 16.dp),
             ) {
                 Icon(Icons.Default.Save, contentDescription = "Save")
@@ -269,6 +278,8 @@ fun RouteEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -421,6 +432,16 @@ fun RouteEditorScreen(
             }
         }
 
+        // Validation error: no train selected (Save tapped while incomplete)
+        if (showErrors && trainNumber.isBlank()) {
+            Text(
+                text = "Choose a train from the list to continue",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+            )
+        }
+
         // --- Route Name ---
         OutlinedTextField(
             value = name,
@@ -514,25 +535,34 @@ fun RouteEditorScreen(
             )
         }
 
+        // Validation error: times not set (Save tapped while incomplete)
+        if (showErrors && !overnightError && (departureTime == null || arrivalTime == null)) {
+            Text(
+                text = "Set both departure and arrival times to continue",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+            )
+        }
+
         // --- Class Chips ---
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Travel class", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TravelClass.values().forEach { cls ->
                     val isSelected = selectedClass == cls
                     val badgeColor = travelClassBadgeColor(cls)
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clickable { selectedClass = cls }
-                            .padding(vertical = 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
                             .background(
                                 color = if (isSelected) badgeColor.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainer,
                                 shape = RoundedCornerShape(12.dp),
@@ -553,6 +583,14 @@ fun RouteEditorScreen(
                     }
                 }
             }
+            // Plain-language legend so the codes are not jargon (issue #4)
+            Text(
+                text = "AC: 1A first class, 2A second class, 3A third class, EA executive. " +
+                    "Non-AC: SL sleeper, 2S second sitting, CC chair car.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         // --- Tatkal Toggle ---
