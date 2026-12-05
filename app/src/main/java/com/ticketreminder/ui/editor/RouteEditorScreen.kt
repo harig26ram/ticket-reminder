@@ -1,6 +1,5 @@
 package com.ticketreminder.ui.editor
 
-import android.app.TimePickerDialog
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -255,25 +254,71 @@ fun RouteEditorScreen(
         }
     }
 
-    // --- Time pickers (platform TimePickerDialog) ---
+    // --- Time pickers (Compose Dialog with TimePicker) ---
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    var timePickerOpen by remember { mutableStateOf(false) }
+    var timePickerTarget by remember { mutableStateOf<((LocalTime) -> Unit)?>(null) }
+    var timePickerInitial by remember { mutableStateOf<LocalTime?>(null) }
 
     fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
-        val initialTime = initial ?: LocalTime.now()
-        // Use Material3 theme for the dialog to ensure it displays correctly
-        val dialog = TimePickerDialog(
-            context,
-            { _, hour, minute -> onSet(LocalTime.of(hour, minute)) },
-            initialTime.hour,
-            initialTime.minute,
-            true, // 24-hour format
-        )
-        // Apply Material3 theme to dialog
-        dialog.setOnShowListener { d ->
-            val dialogWindow = (d as? android.app.Dialog)?.window
-            dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
+        timePickerTarget = onSet
+        timePickerInitial = initial
+        timePickerOpen = true
+    }
+
+    // Time picker dialog (custom overlay)
+    if (timePickerOpen) {
+        val initialTime = timePickerInitial ?: LocalTime.now()
+        val pickerState = remember { androidx.compose.material3.TimePickerState(initialHour = initialTime.hour, initialMinute = initialTime.minute, is24Hour = false) }
+
+        // Full-screen overlay with centered card
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.5f))
+                .clickable { timePickerOpen = false }, // Dismiss on background click
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text("Select time", style = MaterialTheme.typography.headlineSmall)
+                        androidx.compose.material3.TimePicker(
+                            state = pickerState,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(onClick = { timePickerOpen = false }) {
+                                Text("Cancel")
+                            }
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    timePickerTarget?.invoke(LocalTime.of(pickerState.hour, pickerState.minute))
+                                    timePickerOpen = false
+                                    timePickerTarget = null
+                                },
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Text("OK")
+                            }
+                        }
+                    }
+                }
+            }
         }
-        dialog.show()
     }
 
     // --- Save action ---
@@ -538,10 +583,7 @@ fun RouteEditorScreen(
             placeholder = { Text(suggestedName) },
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(routeNameFocusRequester)
-                .onFocusChanged { focusState ->
-                    if (focusState.hasFocus) nameTouched = true
-                },
+                .focusRequester(routeNameFocusRequester),
             singleLine = true,
         )
 
