@@ -139,10 +139,6 @@ fun RouteEditorScreen(
     var selectedClass by remember { mutableStateOf<TravelClass?>(TravelClass.SLEEPER) }
     var tatkalEnabled by remember { mutableStateOf(true) }
 
-    // Focus requesters for proper focus management
-    val trainSearchFocus = remember { FocusRequester() }
-    val routeNameFocus = remember { FocusRequester() }
-
     // --- Search state ---
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<TrainSummary>>(emptyList()) }
@@ -181,6 +177,10 @@ fun RouteEditorScreen(
         }
     }
 
+    // Focus requesters for accessibility and UX
+    val trainSearchFocusRequester = remember { FocusRequester() }
+    val routeNameFocusRequester = remember { FocusRequester() }
+
     // Auto-select an exactly-typed train number so Save works without an extra
     // tap on the list. Re-runs when the query or the results change: an exact
     // match selects it; a query that no longer shows the selected train (user
@@ -199,6 +199,8 @@ fun RouteEditorScreen(
                 if (!nameTouched) {
                     name = suggestedName
                 }
+                // Move focus to route name field after auto-select
+                routeNameFocusRequester.requestFocus()
             }
             typed != trainNumber && !typed.startsWith("$trainNumber ") -> {
                 trainNumber = ""
@@ -307,10 +309,6 @@ fun RouteEditorScreen(
         }
     }
 
-    // Focus requesters for accessibility and UX
-    val trainSearchFocusRequester = remember { FocusRequester() }
-    val routeNameFocusRequester = remember { FocusRequester() }
-
     Column(modifier = Modifier.fillMaxSize()) {
 
     TopAppBar(
@@ -335,7 +333,7 @@ fun RouteEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Save, contentDescription = "Save")
+                    Icon(Icons.Default.Save, contentDescription = "")
                     Text("Save")
                 }
             }
@@ -448,6 +446,8 @@ fun RouteEditorScreen(
                                             if (!nameTouched) {
                                                 name = suggestedName
                                             }
+                                            // Move focus to route name field for better UX
+                                            routeNameFocusRequester.requestFocus()
                                         }
                                         .background(MaterialTheme.colorScheme.surface),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -465,13 +465,15 @@ fun RouteEditorScreen(
                                         Text(
                                             text = "${train.num} \u2014 ${train.name}",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = "${train.fromCode} \u2192 ${train.toCode}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     if (train.num == trainNumber) {

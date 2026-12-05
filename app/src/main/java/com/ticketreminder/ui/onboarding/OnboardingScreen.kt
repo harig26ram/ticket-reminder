@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ticketreminder.R
@@ -192,6 +193,8 @@ private fun ExactAlarmPermissionPage(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Visible,
                 )
             }
 
@@ -249,6 +252,8 @@ private fun ExactAlarmPermissionPage(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.Center,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Visible,
                         )
                     }
                 }
@@ -308,6 +313,8 @@ private fun ExactAlarmPermissionPage(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 textAlign = TextAlign.Center,
+                                maxLines = Int.MAX_VALUE,
+                                overflow = TextOverflow.Visible,
                             )
                         }
                     }
@@ -357,6 +364,8 @@ private fun WidgetSetupPage(onGetStarted: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Visible,
                 )
             }
 
