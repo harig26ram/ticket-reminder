@@ -70,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,6 +126,7 @@ fun RouteEditorScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     // --- Form state ---
     var trainNumber by remember { mutableStateOf("") }
@@ -261,6 +263,8 @@ fun RouteEditorScreen(
     var timePickerInitial by remember { mutableStateOf<LocalTime?>(null) }
 
     fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
+        // Hide keyboard before showing time picker to avoid overlap
+        keyboardController?.hide()
         timePickerTarget = onSet
         timePickerInitial = initial
         timePickerOpen = true

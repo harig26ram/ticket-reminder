@@ -128,7 +128,7 @@ private fun WelcomePage(onNext: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Never miss your IRCTC booking window",
+                    text = "Never miss your train ticket booking window",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
