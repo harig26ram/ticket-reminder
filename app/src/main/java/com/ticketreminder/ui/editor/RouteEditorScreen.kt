@@ -870,7 +870,7 @@ fun RouteEditorScreen(
                         ) {
                             IconButton(
                                 onClick = { 
-                                    timePickerMinute = (timePickerMinute + 5) % 60 
+                                    timePickerMinute = (timePickerMinute + 1) % 60 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {
@@ -883,7 +883,7 @@ fun RouteEditorScreen(
                             )
                             IconButton(
                                 onClick = { 
-                                    timePickerMinute = (timePickerMinute + 55) % 60 
+                                    timePickerMinute = (timePickerMinute + 59) % 60 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {
@@ -906,25 +906,55 @@ fun RouteEditorScreen(
                         ) {
                             Button(
                                 onClick = { timePickerIsAm = true },
-                                modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 48.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                                    .border(
+                                        width = if (timePickerIsAm) 2.dp else 1.dp,
+                                        color = if (timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = RoundedCornerShape(12.dp)
+                                    ),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
                                     contentColor = if (timePickerIsAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text("AM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("AM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                    if (timePickerIsAm) {
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(Icons.Default.Check, contentDescription = "", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
                             Button(
                                 onClick = { timePickerIsAm = false },
-                                modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 48.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                                    .border(
+                                        width = if (!timePickerIsAm) 2.dp else 1.dp,
+                                        color = if (!timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = RoundedCornerShape(12.dp)
+                                    ),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (!timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
                                     contentColor = if (!timePickerIsAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text("PM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("PM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                    if (!timePickerIsAm) {
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(Icons.Default.Check, contentDescription = "", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
                         }
                     }

@@ -1,0 +1,1 @@
+{"score": 8, "issues": [{"title": "Time picker AM/PM period not clearly indicating selection", "severity": "minor", "screen": "New Route time picker", "screens": ["14", "16"]}, {"title": "Minute picker decreases by large increments", "severity": "cosmetic", "screen": "New Route time picker", "screens": ["11", "12"]}]}
