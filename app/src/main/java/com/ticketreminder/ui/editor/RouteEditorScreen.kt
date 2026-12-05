@@ -404,7 +404,7 @@ fun RouteEditorScreen(
             .imePadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // --- Train Search ---
@@ -754,7 +754,7 @@ fun RouteEditorScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = cls.code,
+                            text = cls.displayName,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) badgeColor else MaterialTheme.colorScheme.onSurface,
@@ -762,16 +762,6 @@ fun RouteEditorScreen(
                     }
                 }
             }
-            // Plain-language legend so the codes are not jargon (issue #4)
-            Text(
-                text = "AC: 1A first class, 2A second class, 3A third class, EC executive. " +
-                    "Non-AC: SL sleeper, 2S second sitting, CC chair car.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Visible,
-            )
         }
 
         // Validation error: no travel class selected (Save tapped while incomplete)
@@ -844,7 +834,7 @@ fun RouteEditorScreen(
                         ) {
                             IconButton(
                                 onClick = { 
-                                    timePickerHour = if (timePickerHour > 1) timePickerHour - 1 else 12 
+                                    timePickerHour = if (timePickerHour < 12) timePickerHour + 1 else 1 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {
@@ -857,7 +847,7 @@ fun RouteEditorScreen(
                             )
                             IconButton(
                                 onClick = { 
-                                    timePickerHour = if (timePickerHour < 12) timePickerHour + 1 else 1 
+                                    timePickerHour = if (timePickerHour > 1) timePickerHour - 1 else 12 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {
@@ -880,7 +870,7 @@ fun RouteEditorScreen(
                         ) {
                             IconButton(
                                 onClick = { 
-                                    timePickerMinute = (timePickerMinute + 55) % 60 
+                                    timePickerMinute = (timePickerMinute + 5) % 60 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {
@@ -893,7 +883,7 @@ fun RouteEditorScreen(
                             )
                             IconButton(
                                 onClick = { 
-                                    timePickerMinute = (timePickerMinute + 5) % 60 
+                                    timePickerMinute = (timePickerMinute + 55) % 60 
                                 },
                                 modifier = Modifier.defaultMinSize(48.dp)
                             ) {

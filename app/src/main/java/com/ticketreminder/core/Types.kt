@@ -12,15 +12,15 @@ val IST: ZoneId = ZoneId.of("Asia/Kolkata")
  * Travel classes with the AC/non-AC split that drives the Tatkal opening time:
  * AC classes open at 10:00 AM, non-AC at 11:00 AM on D-1.
  */
-enum class TravelClass(val isAc: Boolean, val code: String) {
-    ANUBHOG(true, "EA"),
-    FIRST(true, "1A"),
-    TWO_TIER(true, "2A"),
-    THREE_TIER(true, "3A"),
-    SLEEPER(false, "SL"),
-    SECOND_SITTING(false, "2S"),
-    CHAIR_CAR(false, "CC"),
-    EXEC_CHAIR(true, "EC"),
+enum class TravelClass(val isAc: Boolean, val code: String, val displayName: String) {
+    ANUBHOG(true, "EA", "Anubhog"),
+    FIRST(true, "1A", "First AC"),
+    TWO_TIER(true, "2A", "Second AC"),
+    THREE_TIER(true, "3A", "Third AC"),
+    SLEEPER(false, "SL", "Sleeper"),
+    SECOND_SITTING(false, "2S", "Second Sitting"),
+    CHAIR_CAR(false, "CC", "Chair Car"),
+    EXEC_CHAIR(true, "EC", "Executive Chair"),
 }
 
 /** Lifecycle of a single alert. [SKIPPED] reminders are never fired late. */
