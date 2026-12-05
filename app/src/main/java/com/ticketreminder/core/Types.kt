@@ -20,7 +20,7 @@ enum class TravelClass(val isAc: Boolean, val code: String) {
     SLEEPER(false, "SL"),
     SECOND_SITTING(false, "2S"),
     CHAIR_CAR(false, "CC"),
-    EXEC_CHAIR(true, "EA"),
+    EXEC_CHAIR(true, "EC"),
 }
 
 /** Lifecycle of a single alert. [SKIPPED] reminders are never fired late. */

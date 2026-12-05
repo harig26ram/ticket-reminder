@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -296,7 +300,9 @@ fun RouteEditorScreen(
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     onSaveClick()
                 },
-                modifier = Modifier.padding(end = 16.dp),
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .defaultMinSize(minHeight = 48.dp),
             ) {
                 Icon(Icons.Default.Save, contentDescription = "Save")
                 Text("Save")
@@ -310,7 +316,8 @@ fun RouteEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.ime)
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -619,7 +626,7 @@ fun RouteEditorScreen(
             }
             // Plain-language legend so the codes are not jargon (issue #4)
             Text(
-                text = "AC: 1A first class, 2A second class, 3A third class, EA executive. " +
+                text = "AC: 1A first class, 2A second class, 3A third class, EC executive. " +
                     "Non-AC: SL sleeper, 2S second sitting, CC chair car.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
