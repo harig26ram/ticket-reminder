@@ -167,12 +167,13 @@ fun RoutesScreen(
             }
         }
 
-        // FAB - Add new route
+        // FAB - Add new route (bottom-right; align() on a fillMaxSize Box is a
+        // no-op, so the position comes from contentAlignment)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .align(Alignment.BottomEnd)
                 .padding(16.dp),
+            contentAlignment = Alignment.BottomEnd,
         ) {
             FloatingActionButton(
                 onClick = onAddRoute,
