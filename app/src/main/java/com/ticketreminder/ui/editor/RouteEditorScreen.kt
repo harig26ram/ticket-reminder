@@ -279,39 +279,43 @@ fun RouteEditorScreen(
     var timePickerMinute by remember { mutableStateOf(0) }
     var timePickerIsAm by remember { mutableStateOf(true) }
 
-    fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null, mode: TimePickerMode) {
+    fun showTimePicker(initial: LocalTime? = null, mode: TimePickerMode) {
         // Hide keyboard before showing time picker to avoid overlap
         keyboardController?.hide()
         
         val initialTime = initial ?: LocalTime.now()
-        timePickerHour = if (initialTime.hour == 0) 12 else if (initialTime.hour > 12) initialTime.hour - 12 else initialTime.hour
+        timePickerHour = when {
+            initialTime.hour == 0 -> 12
+            initialTime.hour > 12 -> initialTime.hour - 12
+            else -> initialTime.hour
+        }
         timePickerMinute = initialTime.minute
         timePickerIsAm = initialTime.hour < 12
         timePickerMode = mode
         showTimePickerDialog = true
     }
 
-    // Handle time picker confirmation when dialog closes
-    var prevShowTimePickerDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(showTimePickerDialog) {
-        // Only act when dialog transitions from open -> closed
-        if (prevShowTimePickerDialog && !showTimePickerDialog) {
-            timePickerMode?.let { mode ->
-                val hour24 = when {
-                    timePickerHour == 12 && timePickerIsAm -> 0 // 12 AM = 0
-                    timePickerHour == 12 && !timePickerIsAm -> 12 // 12 PM = 12
-                    timePickerIsAm -> timePickerHour
-                    else -> timePickerHour + 12
-                }
-                val selectedTime = LocalTime.of(hour24, timePickerMinute)
-                when (mode) {
-                    TimePickerMode.DEPARTURE -> departureTime = selectedTime
-                    TimePickerMode.ARRIVAL -> arrivalTime = selectedTime
-                }
+    fun confirmTimePicker() {
+        timePickerMode?.let { mode ->
+            val hour24 = when {
+                timePickerHour == 12 && timePickerIsAm -> 0      // 12 AM = 0
+                timePickerHour == 12 && !timePickerIsAm -> 12    // 12 PM = 12
+                timePickerIsAm -> timePickerHour                  // 1-11 AM
+                else -> timePickerHour + 12                       // 1-11 PM
             }
-            timePickerMode = null
+            val selectedTime = LocalTime.of(hour24, timePickerMinute)
+            when (mode) {
+                TimePickerMode.DEPARTURE -> departureTime = selectedTime
+                TimePickerMode.ARRIVAL -> arrivalTime = selectedTime
+            }
         }
-        prevShowTimePickerDialog = showTimePickerDialog
+        timePickerMode = null
+        showTimePickerDialog = false
+    }
+
+    fun cancelTimePicker() {
+        timePickerMode = null
+        showTimePickerDialog = false
     }
 
     // --- Save action ---
@@ -634,7 +638,7 @@ fun RouteEditorScreen(
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
-                            onClick = { showTimePicker({ departureTime = it }, null, TimePickerMode.DEPARTURE) }
+                            onClick = { showTimePicker(departureTime, TimePickerMode.DEPARTURE) }
                         )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
@@ -671,7 +675,7 @@ fun RouteEditorScreen(
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
-                            onClick = { showTimePicker({ arrivalTime = it }, null, TimePickerMode.ARRIVAL) }
+                            onClick = { showTimePicker(arrivalTime, TimePickerMode.ARRIVAL) }
                         )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
@@ -938,13 +942,13 @@ fun RouteEditorScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { showTimePickerDialog = false },
+                    onClick = { cancelTimePicker() },
                     modifier = Modifier.padding(end = 8.dp).defaultMinSize(minHeight = 48.dp),
                 ) { Text("Cancel") }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showTimePickerDialog = false },
+                    onClick = { confirmTimePicker() },
                     modifier = Modifier.padding(start = 8.dp).defaultMinSize(minHeight = 48.dp),
                 ) { Text("OK") }
             },

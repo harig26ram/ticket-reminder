@@ -1,0 +1,83 @@
+0	screen	results/anna/01.xml	1080	1920
+1796487420	adb	shell	input	tap	540	1363
+0	screen	results/anna/02.xml	1080	1920
+1796487428	adb	shell	input	tap	540	1527
+0	screen	results/anna/03.xml	1080	1920
+1796487441	adb	shell	input	tap	540	1660
+0	screen	results/anna/04.xml	1080	1920
+1796487458	adb	shell	input	tap	948	1644
+0	screen	results/anna/05.xml	1080	1920
+1796487469	adb	shell	input	tap	540	420
+0	screen	results/anna/06.xml	1080	1920
+0	type	12345
+0	screen	results/anna/07.xml	1080	1920
+0	type	London to Edinburgh
+0	screen	results/anna/08.xml	1080	1920
+1796487501	adb	shell	input	swipe	540	800	540	300	400
+0	screen	results/anna/09.xml	1080	1920
+1796487510	adb	shell	input	tap	258	795
+0	screen	results/anna/10.xml	1080	1920
+1796487525	adb	shell	input	tap	538	701
+1796487530	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-20.xml
+1796487530	adb	shell	input	tap	538	701
+1796487532	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-22.xml
+1796487532	adb	shell	input	tap	538	701
+1796487534	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-24.xml
+1796487534	adb	shell	input	tap	538	701
+1796487536	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-26.xml
+1796487536	adb	shell	input	tap	538	701
+1796487538	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-28.xml
+1796487538	adb	shell	input	tap	538	701
+0	screen	results/anna/11.xml	1080	1920
+1796487546	adb	shell	input	tap	828	893
+1796487548	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-32.xml
+1796487548	adb	shell	input	tap	828	893
+1796487550	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-34.xml
+1796487550	adb	shell	input	tap	828	893
+1796487552	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-36.xml
+1796487552	adb	shell	input	tap	828	893
+1796487554	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-38.xml
+1796487554	adb	shell	input	tap	828	893
+1796487559	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-40.xml
+1796487559	adb	shell	input	tap	828	893
+1796487561	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-42.xml
+1796487561	adb	shell	input	tap	828	893
+1796487563	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-44.xml
+1796487563	adb	shell	input	tap	828	893
+1796487565	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-46.xml
+1796487565	adb	shell	input	tap	828	893
+1796487567	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-48.xml
+1796487567	adb	shell	input	tap	828	893
+1796487573	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-50.xml
+1796487573	adb	shell	input	tap	828	893
+1796487575	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-52.xml
+1796487575	adb	shell	input	tap	828	893
+1796487577	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-54.xml
+1796487577	adb	shell	input	tap	828	893
+1796487579	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-56.xml
+1796487579	adb	shell	input	tap	828	893
+1796487581	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-58.xml
+1796487581	adb	shell	input	tap	828	893
+1796487583	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-60.xml
+1796487583	adb	shell	input	tap	828	893
+1796487585	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-62.xml
+1796487585	adb	shell	input	tap	828	893
+1796487587	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-64.xml
+1796487587	adb	shell	input	tap	828	893
+0	screen	results/anna/12.xml	1080	1920
+1796487602	adb	shell	input	tap	566	1349
+0	screen	results/anna/13.xml	1080	1920
+1796487614	adb	shell	input	tap	762	795
+0	screen	results/anna/14.xml	1080	1920
+1796487623	adb	shell	input	tap	566	1349
+0	screen	results/anna/15.xml	1080	1920
+1796487638	adb	shell	input	tap	898	168
+0	screen	results/anna/16.xml	1080	1920
+1796487646	adb	shell	input	tap	232	795
+0	screen	results/anna/17.xml	1080	1920
+1796487655	adb	shell	input	tap	528	1085
+1796487660	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-78.xml
+1796487660	adb	shell	input	tap	566	1349
+0	screen	results/anna/18.xml	1080	1920
+1796487667	adb	shell	input	tap	898	168
+0	screen	results/anna/19.xml	1080	1920
