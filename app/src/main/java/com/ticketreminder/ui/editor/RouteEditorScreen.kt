@@ -9,6 +9,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,10 +42,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -73,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
 import com.ticketreminder.core.TravelClass
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.data.AppDao
@@ -270,6 +276,7 @@ fun RouteEditorScreen(
 
     // --- Save action ---
     var showErrors by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     fun onSaveClick() {
         if (!isValid) {
@@ -293,10 +300,16 @@ fun RouteEditorScreen(
             appDao.upsertRoute(route)
             // onSaved() navigates (popBackStack); navigation must run on the main thread.
             withContext(Dispatchers.Main) {
+                // Show success snackbar before navigating
+                snackbarHostState.showSnackbar("Route saved")
                 onSaved()
             }
         }
     }
+
+    // Focus requesters for accessibility and UX
+    val trainSearchFocusRequester = remember { FocusRequester() }
+    val routeNameFocusRequester = remember { FocusRequester() }
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -331,6 +344,8 @@ fun RouteEditorScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
     )
+
+    SnackbarHost(hostState = snackbarHostState)
 
     Column(
         modifier = Modifier
@@ -368,13 +383,19 @@ fun RouteEditorScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(trainSearchFocusRequester),
                         singleLine = true,
                     )
                 }
             }
 
             // Dropdown results - AnimatedContent crossfade with skeleton shimmer while searching
+            // Request focus on first render for accessibility
+            LaunchedEffect(Unit) {
+                trainSearchFocusRequester.requestFocus()
+            }
             AnimatedContent(
                 targetState = if (showDropdown && searchResults.isNotEmpty()) searchResults else emptyList<TrainSummary>(),
                 transitionSpec = {
@@ -499,6 +520,8 @@ fun RouteEditorScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
             )
         }
 
@@ -511,7 +534,12 @@ fun RouteEditorScreen(
             },
             label = { Text("Route name") },
             placeholder = { Text(suggestedName) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(routeNameFocusRequester)
+                .onFocusChanged { focusState ->
+                    if (focusState.hasFocus) nameTouched = true
+                },
             singleLine = true,
         )
 
@@ -529,7 +557,12 @@ fun RouteEditorScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showTimePicker({ departureTime = it }) }
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                            onClick = { showTimePicker({ departureTime = it }) }
+                        )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
                 ) {
@@ -561,7 +594,12 @@ fun RouteEditorScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showTimePicker({ arrivalTime = it }) }
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                            onClick = { showTimePicker({ arrivalTime = it }) }
+                        )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
                 ) {
@@ -592,6 +630,8 @@ fun RouteEditorScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
             )
         }
 
@@ -602,6 +642,8 @@ fun RouteEditorScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
             )
         }
 
@@ -650,6 +692,20 @@ fun RouteEditorScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
+            )
+        }
+
+        // Validation error: no travel class selected (Save tapped while incomplete)
+        if (showErrors && selectedClass == null) {
+            Text(
+                text = "Choose a travel class to continue",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
             )
         }
 
@@ -665,6 +721,8 @@ fun RouteEditorScreen(
                     "Get reminder 1 hour before Tatkal opens",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Visible,
                 )
             }
             Checkbox(
