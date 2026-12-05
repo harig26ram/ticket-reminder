@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,9 +105,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import android.app.TimePickerDialog
-import android.content.Context
-import android.widget.TimePicker
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+
+/**
+ * Mode for the custom time picker dialog.
+ */
+enum class TimePickerMode { DEPARTURE, ARRIVAL }
 
 /**
  * RouteEditorScreen — create or edit a route with catalog autocomplete.
@@ -114,7 +124,7 @@ import android.widget.TimePicker
  * Fields:
  * - Train search (debounced 300ms → BundledCatalogSource.searchTrains, top-8 dropdown)
  * - Name (auto-suggested "{fromCode}-{toCode} {name}" if untouched)
- * - Departure/arrival time pickers (platform TimePickerDialog with M3 styling)
+ * - Departure/arrival time pickers (custom Compose picker with 48dp touch targets)
  * - Class chips (TravelClass, single-select)
  * - Tatkal toggle
  * - Save validates: trainNumber non-empty, dep < arr (overnight not supported), at least one class
@@ -261,25 +271,47 @@ fun RouteEditorScreen(
         }
     }
 
-    // --- Time pickers (Platform TimePickerDialog) ---
+    // --- Time pickers (Custom Compose Time Picker with 48dp touch targets) ---
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    var showTimePickerDialog by remember { mutableStateOf(false) }
+    var timePickerMode by remember { mutableStateOf<TimePickerMode?>(null) }
+    var timePickerHour by remember { mutableStateOf(12) }
+    var timePickerMinute by remember { mutableStateOf(0) }
+    var timePickerIsAm by remember { mutableStateOf(true) }
 
-    fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
+    fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null, mode: TimePickerMode) {
         // Hide keyboard before showing time picker to avoid overlap
         keyboardController?.hide()
         
         val initialTime = initial ?: LocalTime.now()
-        
-        // Use platform TimePickerDialog for reliable time selection
-        TimePickerDialog(
-            context,
-            { _, hourOfDay, minute ->
-                onSet(LocalTime.of(hourOfDay, minute))
-            },
-            initialTime.hour,
-            initialTime.minute,
-            false // is24HourView = false (use 12-hour format with AM/PM)
-        ).show()
+        timePickerHour = if (initialTime.hour == 0) 12 else if (initialTime.hour > 12) initialTime.hour - 12 else initialTime.hour
+        timePickerMinute = initialTime.minute
+        timePickerIsAm = initialTime.hour < 12
+        timePickerMode = mode
+        showTimePickerDialog = true
+    }
+
+    // Handle time picker confirmation when dialog closes
+    var prevShowTimePickerDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(showTimePickerDialog) {
+        // Only act when dialog transitions from open -> closed
+        if (prevShowTimePickerDialog && !showTimePickerDialog) {
+            timePickerMode?.let { mode ->
+                val hour24 = when {
+                    timePickerHour == 12 && timePickerIsAm -> 0 // 12 AM = 0
+                    timePickerHour == 12 && !timePickerIsAm -> 12 // 12 PM = 12
+                    timePickerIsAm -> timePickerHour
+                    else -> timePickerHour + 12
+                }
+                val selectedTime = LocalTime.of(hour24, timePickerMinute)
+                when (mode) {
+                    TimePickerMode.DEPARTURE -> departureTime = selectedTime
+                    TimePickerMode.ARRIVAL -> arrivalTime = selectedTime
+                }
+            }
+            timePickerMode = null
+        }
+        prevShowTimePickerDialog = showTimePickerDialog
     }
 
     // --- Save action ---
@@ -365,7 +397,7 @@ fun RouteEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.ime)
+            .imePadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
@@ -602,7 +634,7 @@ fun RouteEditorScreen(
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
-                            onClick = { showTimePicker({ departureTime = it }) }
+                            onClick = { showTimePicker({ departureTime = it }, null, TimePickerMode.DEPARTURE) }
                         )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
@@ -639,7 +671,7 @@ fun RouteEditorScreen(
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
-                            onClick = { showTimePicker({ arrivalTime = it }) }
+                            onClick = { showTimePicker({ arrivalTime = it }, null, TimePickerMode.ARRIVAL) }
                         )
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
                         .padding(16.dp),
@@ -781,6 +813,141 @@ fun RouteEditorScreen(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .height(16.dp)
+        )
+    }
+
+    // Custom Time Picker Dialog with 48dp touch targets for accessibility
+    if (showTimePickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showTimePickerDialog = false },
+            title = { Text("Select time") },
+            text = {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Hour picker
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Hour", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = { 
+                                    timePickerHour = if (timePickerHour > 1) timePickerHour - 1 else 12 
+                                },
+                                modifier = Modifier.defaultMinSize(48.dp)
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Increase hour")
+                            }
+                            Text(
+                                text = "%02d".format(timePickerHour),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            IconButton(
+                                onClick = { 
+                                    timePickerHour = if (timePickerHour < 12) timePickerHour + 1 else 1 
+                                },
+                                modifier = Modifier.defaultMinSize(48.dp)
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Decrease hour")
+                            }
+                        }
+                    }
+                    
+                    // Minute picker
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Minute", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = { 
+                                    timePickerMinute = (timePickerMinute + 55) % 60 
+                                },
+                                modifier = Modifier.defaultMinSize(48.dp)
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Increase minute")
+                            }
+                            Text(
+                                text = "%02d".format(timePickerMinute),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            IconButton(
+                                onClick = { 
+                                    timePickerMinute = (timePickerMinute + 5) % 60 
+                                },
+                                modifier = Modifier.defaultMinSize(48.dp)
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Decrease minute")
+                            }
+                        }
+                    }
+                    
+                    // AM/PM picker with 48dp touch targets
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Period", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(
+                                onClick = { timePickerIsAm = true },
+                                modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = if (timePickerIsAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text("AM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { timePickerIsAm = false },
+                                modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (!timePickerIsAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = if (!timePickerIsAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text("PM", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showTimePickerDialog = false },
+                    modifier = Modifier.padding(end = 8.dp).defaultMinSize(minHeight = 48.dp),
+                ) { Text("Cancel") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showTimePickerDialog = false },
+                    modifier = Modifier.padding(start = 8.dp).defaultMinSize(minHeight = 48.dp),
+                ) { Text("OK") }
+            },
         )
     }
 

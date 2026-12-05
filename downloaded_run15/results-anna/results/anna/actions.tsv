@@ -1,0 +1,57 @@
+0	screen	results/anna/01.xml	1080	1920
+1796483465	adb	shell	input	tap	540	1363
+0	screen	results/anna/02.xml	1080	1920
+1796483477	adb	shell	input	tap	540	1527
+0	screen	results/anna/03.xml	1080	1920
+1796483488	adb	shell	input	tap	540	1660
+0	screen	results/anna/04.xml	1080	1920
+1796483499	adb	shell	input	tap	948	1644
+0	screen	results/anna/05.xml	1080	1920
+1796483510	keyboard	shown
+1796483510	adb	shell	input	keyevent	KEYCODE_BACK
+0	screen	results/anna/06.xml	1080	1920
+1796483520	adb	shell	input	tap	540	420
+0	type	12345
+1796483528	keyboard	shown
+1796483528	adb	shell	input	keyevent	KEYCODE_BACK
+0	screen	results/anna/07.xml	1080	1920
+1796483539	adb	shell	input	tap	540	920
+0	type	Morning Express
+1796483549	keyboard	shown
+1796483549	adb	shell	input	keyevent	KEYCODE_BACK
+0	screen	results/anna/08.xml	1080	1920
+1796483555	adb	shell	input	tap	258	1245
+0	screen	results/anna/09.xml	1080	1920
+1796483564	adb	shell	input	tap	306	879
+0	screen	results/anna/10.xml	1080	1920
+1796483573	adb	shell	input	tap	540	744
+0	screen	results/anna/11.xml	1080	1920
+1796483581	adb	shell	input	tap	840	1434
+0	screen	results/anna/12.xml	1080	1920
+1796483589	adb	shell	input	tap	232	1245
+0	screen	results/anna/13.xml	1080	1920
+1796483602	adb	shell	input	tap	306	879
+0	screen	results/anna/14.xml	1080	1920
+1796483610	adb	shell	input	tap	540	744
+0	screen	results/anna/15.xml	1080	1920
+1796483617	adb	shell	input	tap	831	447
+0	screen	results/anna/16.xml	1080	1920
+1796483625	adb	shell	input	tap	840	1434
+0	screen	results/anna/17.xml	1080	1920
+1796483636	adb	shell	input	tap	762	1245
+0	screen	results/anna/18.xml	1080	1920
+1796483646	adb	shell	input	tap	540	744
+0	screen	results/anna/19.xml	1080	1920
+1796483654	adb	shell	input	tap	540	744
+0	screen	results/anna/20.xml	1080	1920
+1796483665	adb	shell	input	tap	830	528
+0	screen	results/anna/21.xml	1080	1920
+1796483672	adb	shell	input	tap	840	1434
+0	screen	results/anna/22.xml	1080	1920
+1796483680	adb	shell	input	tap	898	168
+0	screen	results/anna/23.xml	1080	1920
+1796483693	keyboard	hidden
+1796483693	adb	shell	input	keyevent	KEYCODE_BACK
+0	screen	results/anna/24.xml	1080	1920
+1796483701	adb	shell	monkey	-p	com.ticketreminder	-c	android.intent.category.LAUNCHER	1
+0	screen	results/anna/25.xml	1080	1920
