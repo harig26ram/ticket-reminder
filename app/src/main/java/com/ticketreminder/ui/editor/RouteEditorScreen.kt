@@ -79,6 +79,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -164,6 +165,34 @@ fun RouteEditorScreen(
         }
     }
 
+    // Auto-select an exactly-typed train number so Save works without an extra
+    // tap on the list. Re-runs when the query or the results change: an exact
+    // match selects it; a query that no longer shows the selected train (user
+    // kept typing) drops the selection instead of saving a stale train.
+    // A tap-selection sets searchQuery to "num name", which never equals a bare
+    // num and still starts with "num ", so it is never clobbered or cleared.
+    LaunchedEffect(searchResults, searchQuery) {
+        val typed = searchQuery.trim()
+        val exact = searchResults.firstOrNull { it.num.equals(typed, ignoreCase = true) }
+        when {
+            exact != null -> {
+                trainNumber = exact.num
+                trainName = exact.name
+                fromCode = exact.fromCode
+                toCode = exact.toCode
+                if (!nameTouched) {
+                    name = suggestedName
+                }
+            }
+            typed != trainNumber && !typed.startsWith("$trainNumber ") -> {
+                trainNumber = ""
+                trainName = ""
+                fromCode = ""
+                toCode = ""
+            }
+        }
+    }
+
     // Load existing route if editing
     var routeToEdit by remember { mutableStateOf<Route?>(null) }
     LaunchedEffect(routeId) {
@@ -245,7 +274,10 @@ fun RouteEditorScreen(
                 createdAt = Instant.now(),
             )
             appDao.upsertRoute(route)
-            onSaved()
+            // onSaved() navigates (popBackStack); navigation must run on the main thread.
+            withContext(Dispatchers.Main) {
+                onSaved()
+            }
         }
     }
 
@@ -395,12 +427,14 @@ fun RouteEditorScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp),
-                                    )
+                                    if (train.num == trainNumber) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

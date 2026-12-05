@@ -84,6 +84,7 @@ import com.ticketreminder.ui.theme.StaggerDelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -172,7 +173,10 @@ fun NewTripScreen(
             )
             scheduler.schedule(tripId, remindersToSchedule)
 
-            onSaved(tripId)
+            // onSaved() navigates; navigation must run on the main thread.
+            withContext(Dispatchers.Main) {
+                onSaved(tripId)
+            }
         }
     }
 
