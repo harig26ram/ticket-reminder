@@ -47,23 +47,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -109,6 +104,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import android.app.TimePickerDialog
+import android.content.Context
+import android.widget.TimePicker
 
 /**
  * RouteEditorScreen — create or edit a route with catalog autocomplete.
@@ -263,222 +261,25 @@ fun RouteEditorScreen(
         }
     }
 
-    // --- Time pickers (Compose Dialog with TimePicker) ---
+    // --- Time pickers (Platform TimePickerDialog) ---
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-    var timePickerOpen by remember { mutableStateOf(false) }
-    var timePickerTarget by remember { mutableStateOf<((LocalTime) -> Unit)?>(null) }
-    var timePickerInitial by remember { mutableStateOf<LocalTime?>(null) }
 
     fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
         // Hide keyboard before showing time picker to avoid overlap
         keyboardController?.hide()
-        timePickerTarget = onSet
-        timePickerInitial = initial
-        timePickerOpen = true
-    }
-
-    // Time picker dialog (custom overlay with dropdown pickers)
-    if (timePickerOpen) {
-        val initialTime = timePickerInitial ?: LocalTime.now()
-        var selectedHour by remember { mutableStateOf(initialTime.hour) }
-        var selectedMinute by remember { mutableStateOf(initialTime.minute) }
-        val is24Hour = false
-        var hourExpanded by remember { mutableStateOf(false) }
-        var minuteExpanded by remember { mutableStateOf(false) }
-        var amPmExpanded by remember { mutableStateOf(false) }
-
-        // Full-screen overlay with centered card
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .clickable { timePickerOpen = false }, // Dismiss on background click
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Text("Select time", style = MaterialTheme.typography.headlineSmall)
-                        
-                        // Hour picker
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Text("Hour", style = MaterialTheme.typography.titleMedium, modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(top = 16.dp))
-                            ExposedDropdownMenuBox(
-                                expanded = hourExpanded,
-                                onExpandedChange = { hourExpanded = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .padding(top = 16.dp),
-                            ) {
-                                DropdownMenu(
-                                    expanded = hourExpanded,
-                                    onDismissRequest = { hourExpanded = false },
-                                ) {
-                                    val hourRange = if (is24Hour) 0..23 else 1..12
-                                    hourRange.forEach { h ->
-                                        DropdownMenuItem(
-                                            onClick = {
-                                                selectedHour = if (is24Hour) h else (h % 12)
-                                                hourExpanded = false
-                                            },
-                                            text = { 
-                                                Text(
-                                                    text = if (is24Hour) h.toString().padStart(2, '0') else h.toString(),
-                                                    style = MaterialTheme.typography.bodyLarge
-                                                )
-                                            },
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp),
-                                        )
-                                    }
-                                }
-                                TextField(
-                                    value = if (is24Hour) selectedHour.toString().padStart(2, '0')
-                                           else {
-                                               val h = selectedHour % 12
-                                               if (h == 0) "12" else h.toString().padStart(2, '0')
-                                           },
-                                    onValueChange = {},
-                                    label = { Text("Hour") },
-                                    readOnly = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = "") },
-                                    
-                                )
-                            }
-                            // AM/PM selector for 12-hour format
-                            if (!is24Hour) {
-                                ExposedDropdownMenuBox(
-                                    expanded = amPmExpanded,
-                                    onExpandedChange = { amPmExpanded = it },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(0.5f)
-                                        .height(48.dp)
-                                        .padding(top = 16.dp),
-                                ) {
-                                    DropdownMenu(
-                                        expanded = amPmExpanded,
-                                        onDismissRequest = { amPmExpanded = false },
-                                    ) {
-                                        listOf("AM", "PM").forEach { ap ->
-                                            DropdownMenuItem(
-                                                onClick = {
-                                                    selectedHour = if (ap == "AM") selectedHour % 12 else (selectedHour % 12) + 12
-                                                    amPmExpanded = false
-                                                },
-                                                text = { 
-                                                    Text(
-                                                        text = ap,
-                                                        style = MaterialTheme.typography.bodyLarge
-                                                    )
-                                                },
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp),
-                                            )
-                                        }
-                                    }
-                                    TextField(
-                                        value = if (selectedHour < 12) "AM" else "PM",
-                                        onValueChange = {},
-                                        label = { Text("") },
-                                        readOnly = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = "") },
-                                        
-                                    )
-                                }
-                            }
-                        }
-                        
-                        // Minute picker
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Text("Minute", style = MaterialTheme.typography.titleMedium, modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(top = 8.dp))
-                            ExposedDropdownMenuBox(
-                                expanded = minuteExpanded,
-                                onExpandedChange = { minuteExpanded = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .padding(top = 8.dp),
-                            ) {
-                                DropdownMenu(
-                                    expanded = minuteExpanded,
-                                    onDismissRequest = { minuteExpanded = false },
-                                ) {
-                                    (0..59 step 5).forEach { m ->
-                                        DropdownMenuItem(
-                                            onClick = {
-                                                selectedMinute = m
-                                                minuteExpanded = false
-                                            },
-                                            text = { 
-                                                Text(
-                                                    text = m.toString().padStart(2, '0'),
-                                                    style = MaterialTheme.typography.bodyLarge
-                                                )
-                                            },
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp),
-                                        )
-                                    }
-                                }
-                                TextField(
-                                    value = selectedMinute.toString().padStart(2, '0'),
-                                    onValueChange = {},
-                                    label = { Text("Minute") },
-                                    readOnly = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = "") },
-                                    
-                                )
-                            }
-                        }
-                        
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = { timePickerOpen = false }) {
-                                Text("Cancel")
-                            }
-                            Button(
-                                onClick = {
-                                    timePickerTarget?.invoke(LocalTime.of(selectedHour, selectedMinute))
-                                    timePickerOpen = false
-                                    timePickerTarget = null
-                                },
-                                modifier = Modifier.padding(start = 8.dp),
-                            ) {
-                                Text("OK")
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        
+        val initialTime = initial ?: LocalTime.now()
+        
+        // Use platform TimePickerDialog for reliable time selection
+        TimePickerDialog(
+            context,
+            { _, hourOfDay, minute ->
+                onSet(LocalTime.of(hourOfDay, minute))
+            },
+            initialTime.hour,
+            initialTime.minute,
+            false // is24HourView = false (use 12-hour format with AM/PM)
+        ).show()
     }
 
     // --- Save action ---
@@ -486,6 +287,17 @@ fun RouteEditorScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     fun onSaveClick() {
+        // Accept manually typed train number if user hasn't left the field yet
+        if (trainNumber.isBlank() && searchQuery.isNotBlank()) {
+            trainNumber = searchQuery.trim()
+            val match = searchResults.firstOrNull { it.num.equals(trainNumber, ignoreCase = true) }
+            if (match != null) {
+                trainName = match.name
+                fromCode = match.fromCode
+                toCode = match.toCode
+            }
+        }
+        
         if (!isValid) {
             showErrors = true
             return
@@ -568,7 +380,10 @@ fun RouteEditorScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { newText: String -> searchQuery = newText; showDropdown = newText.isNotBlank() },
+                        onValueChange = { newText: String -> 
+                            searchQuery = newText
+                            showDropdown = newText.isNotBlank()
+                        },
                         label = { Text("Train number or name") },
                         leadingIcon = {
                             if (isSearching) {
@@ -581,14 +396,36 @@ fun RouteEditorScreen(
                         },
                         trailingIcon = {
                             if (searchQuery.isNotBlank()) {
-                                IconButton(onClick = { searchQuery = ""; searchResults = emptyList(); showDropdown = false }) {
+                                IconButton(onClick = { 
+                                    searchQuery = ""
+                                    searchResults = emptyList()
+                                    showDropdown = false
+                                    trainNumber = ""
+                                    trainName = ""
+                                    fromCode = ""
+                                    toCode = ""
+                                }) {
                                     Icon(Icons.Default.Close, contentDescription = "Clear")
                                 }
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(trainSearchFocusRequester),
+                            .focusRequester(trainSearchFocusRequester)
+                            .onFocusChanged { focusState: FocusState ->
+                                if (!focusState.isFocused && searchQuery.isNotBlank() && trainNumber.isBlank()) {
+                                    // Accept manually typed train number when field loses focus
+                                    trainNumber = searchQuery.trim()
+                                    // Try to find matching train for name/fromCode/toCode
+                                    val match = searchResults.firstOrNull { it.num.equals(trainNumber, ignoreCase = true) }
+                                    if (match != null) {
+                                        trainName = match.name
+                                        fromCode = match.fromCode
+                                        toCode = match.toCode
+                                    }
+                                    showDropdown = false
+                                }
+                            },
                         singleLine = true,
                     )
                 }

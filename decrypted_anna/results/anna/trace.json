@@ -1,0 +1,583 @@
+{
+  "schema": "ecr.trace/0",
+  "id": "anna-20261205T143612",
+  "adapter": {
+    "id": "mobile-maestro"
+  },
+  "persona": {
+    "id": "anna",
+    "profile": "Retired teacher, 68, low patience with jargon, uses large text.",
+    "goal": "Set up her first train reminder end to end without help.",
+    "locale": "en-GB",
+    "context": {
+      "platform": "android",
+      "device": "Small phone, Android 11",
+      "fontScale": 1.3,
+      "theme": "light"
+    }
+  },
+  "params": [
+    {
+      "name": "TEXT_1",
+      "secret": true,
+      "description": "A text the agent typed"
+    },
+    {
+      "name": "TEXT_2",
+      "secret": true,
+      "description": "A text the agent typed"
+    }
+  ],
+  "invariants": [],
+  "steps": [
+    {
+      "id": "s1",
+      "action": {
+        "kind": "launchApp",
+        "appId": "com.ticketreminder",
+        "clearState": true
+      },
+      "checkpoints": []
+    },
+    {
+      "id": "s2",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Get Started"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "01",
+        "point": [
+          540,
+          1363
+        ],
+        "bounds": [
+          394,
+          1323,
+          686,
+          1404
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Continue"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "02",
+        "point": [
+          540,
+          1527
+        ],
+        "bounds": [
+          425,
+          1487,
+          655,
+          1568
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Get Started"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "03",
+        "point": [
+          540,
+          1660
+        ],
+        "bounds": [
+          394,
+          1620,
+          686,
+          1701
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Add route",
+          "index": 1
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "04",
+        "point": [
+          948,
+          1644
+        ],
+        "bounds": [
+          912,
+          1608,
+          984,
+          1680
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s6",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "50%,22%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "05",
+        "point": [
+          540,
+          420
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s7",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "50%,22%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "06",
+        "point": [
+          540,
+          420
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s8",
+      "action": {
+        "kind": "eraseText"
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "06"
+      }
+    },
+    {
+      "id": "s9",
+      "action": {
+        "kind": "inputText",
+        "text": {
+          "param": "TEXT_1"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "06"
+      }
+    },
+    {
+      "id": "s10",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "50%,37%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "07",
+        "point": [
+          540,
+          709
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "action": {
+        "kind": "eraseText"
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "07"
+      }
+    },
+    {
+      "id": "s12",
+      "action": {
+        "kind": "inputText",
+        "text": {
+          "param": "TEXT_2"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "07"
+      }
+    },
+    {
+      "id": "s13",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Open time picker",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "08",
+        "point": [
+          450,
+          1017
+        ],
+        "bounds": [
+          420,
+          1005,
+          480,
+          1029
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Select time",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "09",
+        "point": [
+          354,
+          1034
+        ],
+        "bounds": [
+          96,
+          989,
+          420,
+          1080
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Open time picker",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "10",
+        "point": [
+          450,
+          1035
+        ],
+        "bounds": [
+          420,
+          1005,
+          480,
+          1065
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Select time",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "11",
+        "point": [
+          258,
+          1034
+        ],
+        "bounds": [
+          96,
+          989,
+          420,
+          1080
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s17",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Open time picker",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "12",
+        "point": [
+          450,
+          1035
+        ],
+        "bounds": [
+          420,
+          1005,
+          480,
+          1065
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s18",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Select time",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "13",
+        "point": [
+          300,
+          1040
+        ],
+        "bounds": [
+          96,
+          989,
+          420,
+          1080
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s19",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Select time",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "14",
+        "point": [
+          258,
+          1080
+        ],
+        "bounds": [
+          96,
+          989,
+          420,
+          1080
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s20",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Select time",
+          "index": 0
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "15",
+        "point": [
+          150,
+          1034
+        ],
+        "bounds": [
+          96,
+          989,
+          420,
+          1080
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s21",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "100%,70%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "16",
+        "point": [
+          1080,
+          1340
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s22",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Save"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "17",
+        "point": [
+          898,
+          168
+        ],
+        "bounds": [
+          836,
+          128,
+          960,
+          209
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s23",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "100%,70%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "18",
+        "point": [
+          1080,
+          1340
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    },
+    {
+      "id": "s24",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "point": "50%,11%"
+        }
+      },
+      "checkpoints": [],
+      "evidence": {
+        "screen": "19",
+        "point": [
+          540,
+          220
+        ],
+        "size": [
+          1080,
+          1920
+        ]
+      }
+    }
+  ],
+  "evidence": {
+    "lastScreen": "20"
+  },
+  "provenance": {
+    "exploredAt": "2026-12-05T14:36:12Z",
+    "agent": "mobile-agent-testers",
+    "model": "nvidia/nemotron-3.5-super-vl:free"
+  }
+}

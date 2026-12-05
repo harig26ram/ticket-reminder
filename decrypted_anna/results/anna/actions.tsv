@@ -1,0 +1,41 @@
+0	screen	results/anna/01.xml	1080	1920
+1796480982	adb	shell	input	tap	540	1363
+0	screen	results/anna/02.xml	1080	1920
+1796480991	adb	shell	input	tap	540	1527
+0	screen	results/anna/03.xml	1080	1920
+1796481001	adb	shell	input	tap	540	1660
+0	screen	results/anna/04.xml	1080	1920
+1796481008	adb	shell	input	tap	948	1644
+0	screen	results/anna/05.xml	1080	1920
+1796481022	adb	shell	input	tap	540	420
+0	screen	results/anna/06.xml	1080	1920
+1796481031	adb	shell	input	tap	540	420
+0	type	GWR403
+0	screen	results/anna/07.xml	1080	1920
+1796481043	adb	shell	input	tap	540	709
+0	type	London to Bristol
+0	screen	results/anna/08.xml	1080	1920
+1796481053	adb	shell	input	tap	450	1017
+0	screen	results/anna/09.xml	1080	1920
+1796481080	adb	shell	input	tap	354	1034
+0	screen	results/anna/10.xml	1080	1920
+1796481088	adb	shell	input	tap	450	1035
+0	screen	results/anna/11.xml	1080	1920
+1796481131	adb	shell	input	tap	258	1034
+0	screen	results/anna/12.xml	1080	1920
+1796481152	adb	shell	input	tap	450	1035
+0	screen	results/anna/13.xml	1080	1920
+1796481267	adb	shell	input	tap	300	1040
+0	screen	results/anna/14.xml	1080	1920
+1796481287	adb	shell	input	tap	258	1080
+0	screen	results/anna/15.xml	1080	1920
+1796481297	adb	shell	input	tap	150	1034
+0	screen	results/anna/16.xml	1080	1920
+1796481307	adb	shell	input	tap	1080	1340
+0	screen	results/anna/17.xml	1080	1920
+1796481314	adb	shell	input	tap	898	168
+0	screen	results/anna/18.xml	1080	1920
+1796481329	adb	shell	input	tap	1080	1340
+0	screen	results/anna/19.xml	1080	1920
+1796481342	adb	shell	input	tap	540	220
+0	screen	results/anna/20.xml	1080	1920
