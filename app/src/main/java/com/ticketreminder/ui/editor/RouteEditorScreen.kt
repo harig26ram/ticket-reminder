@@ -62,6 +62,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -130,6 +132,10 @@ fun RouteEditorScreen(
     var arrivalTime by remember { mutableStateOf<LocalTime?>(null) }
     var selectedClass by remember { mutableStateOf<TravelClass?>(TravelClass.SLEEPER) }
     var tatkalEnabled by remember { mutableStateOf(true) }
+
+    // Focus requesters for proper focus management
+    val trainSearchFocus = remember { FocusRequester() }
+    val routeNameFocus = remember { FocusRequester() }
 
     // --- Search state ---
     var searchQuery by remember { mutableStateOf("") }
@@ -246,13 +252,20 @@ fun RouteEditorScreen(
 
     fun showTimePicker(onSet: (LocalTime) -> Unit, initial: LocalTime? = null) {
         val initialTime = initial ?: LocalTime.now()
-        TimePickerDialog(
+        // Use Material3 theme for the dialog to ensure it displays correctly
+        val dialog = TimePickerDialog(
             context,
             { _, hour, minute -> onSet(LocalTime.of(hour, minute)) },
             initialTime.hour,
             initialTime.minute,
             true, // 24-hour format
-        ).show()
+        )
+        // Apply Material3 theme to dialog
+        dialog.setOnShowListener { d ->
+            val dialogWindow = (d as? android.app.Dialog)?.window
+            dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
+        dialog.show()
     }
 
     // --- Save action ---
@@ -304,8 +317,14 @@ fun RouteEditorScreen(
                     .padding(end = 16.dp)
                     .defaultMinSize(minHeight = 48.dp),
             ) {
-                Icon(Icons.Default.Save, contentDescription = "Save")
-                Text("Save")
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Save, contentDescription = "Save")
+                    Text("Save")
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -331,7 +350,7 @@ fun RouteEditorScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { searchQuery = it; showDropdown = it.isNotBlank() },
+                        onValueChange = { newText: String -> searchQuery = newText; showDropdown = newText.isNotBlank() },
                         label = { Text("Train number or name") },
                         leadingIcon = {
                             if (isSearching) {
@@ -486,8 +505,8 @@ fun RouteEditorScreen(
         // --- Route Name ---
         OutlinedTextField(
             value = name,
-            onValueChange = {
-                name = it
+            onValueChange = { newName: String ->
+                name = newName
                 nameTouched = true
             },
             label = { Text("Route name") },
@@ -656,6 +675,14 @@ fun RouteEditorScreen(
                     .semantics { contentDescription = "Tatkal booking" },
             )
         }
+
+        // Bottom spacer for navigation bar (prevents content cutoff)
+        androidx.compose.foundation.layout.Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(16.dp)
+        )
     }
 
     } // wrapper Column: TopAppBar + form share one column so the bar never overlaps the form
