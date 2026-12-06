@@ -283,7 +283,8 @@ fun RouteEditorScreen(
         // Hide keyboard before showing time picker to avoid overlap
         keyboardController?.hide()
         
-        val initialTime = initial ?: LocalTime.now()
+        // Default to 8:00 AM if no initial time provided (morning departure is typical)
+        val initialTime = initial ?: LocalTime.of(8, 0)
         timePickerHour = when {
             initialTime.hour == 0 -> 12
             initialTime.hour > 12 -> initialTime.hour - 12
@@ -379,7 +380,7 @@ fun RouteEditorScreen(
                 },
                 modifier = Modifier
                     .padding(end = 16.dp)
-                    .defaultMinSize(minHeight = 48.dp),
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp),
@@ -963,13 +964,13 @@ fun RouteEditorScreen(
             confirmButton = {
                 TextButton(
                     onClick = { cancelTimePicker() },
-                    modifier = Modifier.padding(end = 8.dp).defaultMinSize(minHeight = 48.dp),
+                    modifier = Modifier.padding(end = 8.dp).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                 ) { Text("Cancel") }
             },
             dismissButton = {
                 TextButton(
                     onClick = { confirmTimePicker() },
-                    modifier = Modifier.padding(start = 8.dp).defaultMinSize(minHeight = 48.dp),
+                    modifier = Modifier.padding(start = 8.dp).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                 ) { Text("OK") }
             },
         )

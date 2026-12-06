@@ -1,0 +1,1 @@
+{"score": 8, "issues": [{"title": "Time picker defaults to PM when AM/PM is not explicitly tapped", "severity": "minor", "screen": "New Route", "screens": ["12", "19", "14", "15", "16", "20", "21"]}, {"title": "Save button touch target under 48 dp minimum", "severity": "minor", "screen": "New Route", "screens": ["13", "22"]}]}
