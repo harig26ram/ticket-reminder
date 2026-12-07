@@ -53,6 +53,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Train
@@ -155,6 +156,10 @@ fun RouteEditorScreen(
     var selectedClass by remember { mutableStateOf<TravelClass?>(TravelClass.SLEEPER) }
     var tatkalEnabled by remember { mutableStateOf(true) }
 
+    // --- Help dialog state ---
+    var showClassHelp by remember { mutableStateOf(false) }
+    var showTatkalHelp by remember { mutableStateOf(false) }
+
     // --- Search state ---
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<TrainSummary>>(emptyList()) }
@@ -242,7 +247,6 @@ fun RouteEditorScreen(
     LaunchedEffect(routeToEdit) {
         routeToEdit?.let { route ->
             trainNumber = route.trainNumber
-            trainName = route.name
             fromCode = route.fromStationCode
             toCode = route.toStationCode
             name = route.name
@@ -251,6 +255,20 @@ fun RouteEditorScreen(
             selectedClass = route.travelClass
             tatkalEnabled = route.tatkalEnabled
             nameTouched = true
+            
+            // Fetch train name from catalog using train number
+            if (route.trainNumber.isNotBlank()) {
+                scope.launch(Dispatchers.IO) {
+                    val result = catalogSource.searchTrains(route.trainNumber)
+                    result.getOrElse { emptyList() }.firstOrNull()?.let { train ->
+                        trainName = train.name
+                        // If name wasn't customized, update it with suggested format
+                        if (name == route.trainNumber || name == route.name) {
+                            name = "${train.fromCode}-${train.toCode} ${train.name}"
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -729,7 +747,19 @@ fun RouteEditorScreen(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Travel class", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Travel class", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(
+                    onClick = { showClassHelp = true },
+                    modifier = Modifier.padding(8.dp).defaultMinSize(48.dp, 48.dp),
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = "Travel class help")
+                }
+            }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -784,7 +814,19 @@ fun RouteEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Tatkal booking", style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Tatkal booking", style = MaterialTheme.typography.bodyMedium)
+                    IconButton(
+                        onClick = { showTatkalHelp = true },
+                        modifier = Modifier.padding(8.dp).defaultMinSize(48.dp, 48.dp),
+                    ) {
+                        Icon(Icons.Default.Info, contentDescription = "Tatkal help")
+                    }
+                }
                 Text(
                     "Get reminder 1 hour before Tatkal opens",
                     style = MaterialTheme.typography.bodySmall,

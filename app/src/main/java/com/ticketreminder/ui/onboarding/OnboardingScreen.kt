@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -32,6 +35,8 @@ import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,10 +109,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -155,6 +161,7 @@ private fun ExactAlarmPermissionPage(
 ) {
     val exactAlarmGranted = remember { mutableStateOf(permissionGate.canScheduleExact(context)) }
     val notificationGranted = remember { mutableStateOf(checkNotificationPermission(context)) }
+    var showTatkalHelp by remember { mutableStateOf(false) }
 
     // Refresh permission state when page becomes visible
     LaunchedEffect(Unit) {
@@ -163,7 +170,7 @@ private fun ExactAlarmPermissionPage(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -182,12 +189,24 @@ private fun ExactAlarmPermissionPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = "Exact Alarms Permission",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Exact Alarms Permission",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    IconButton(
+                        onClick = { showTatkalHelp = true },
+                        modifier = Modifier.padding(start = 8.dp).defaultMinSize(48.dp, 48.dp),
+                    ) {
+                        Icon(Icons.Default.Info, contentDescription = "Tatkal help")
+                    }
+                }
                 Text(
                     text = "To deliver reminders at the exact minute (e.g. Tatkal at 10:00 AM), the app needs the \"Alarms & reminders\" permission. Without it, reminders may be delayed by the system.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -329,16 +348,40 @@ private fun ExactAlarmPermissionPage(
             }
         }
     }
+    // Tatkal help dialog
+    if (showTatkalHelp) {
+        AlertDialog(
+            onDismissRequest = { showTatkalHelp = false },
+            title = { Text("Tatkal Booking") },
+            text = {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "Tatkal is Indian Railways' last-minute booking quota:\n\n• Opens 1 day before journey (D-1)\n• AC classes: 10:00 AM\n• Non-AC classes: 11:00 AM\n• Limited seats, high demand\n• Premium fare (+₹100-500)\n\nEnable this to get a reminder 1 hour before Tatkal opens, so you're ready to book the moment it opens.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Visible,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTatkalHelp = false }) { Text("Got it") }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WidgetSetupPage(onGetStarted: () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {

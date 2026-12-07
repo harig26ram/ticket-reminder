@@ -1,0 +1,35 @@
+{
+  "score": 7,
+  "issues": [
+    {
+      "title": "Train number/name entered is not shown back on the edit screen",
+      "severity": "major",
+      "screen": "Edit Route",
+      "screens": ["15", "16"]
+    },
+    {
+      "title": "Saved route card shows only 'to' instead of the time range, with unclear 'SL' and 'Tatkal' labels",
+      "severity": "minor",
+      "screen": "Main screen",
+      "screens": ["15"]
+    },
+    {
+      "title": "Delete route button placed right next to the route name on the card",
+      "severity": "minor",
+      "screen": "Main screen",
+      "screens": ["15"]
+    },
+    {
+      "title": "Onboarding description text is cut off at the right edge (1.3x font)",
+      "severity": "cosmetic",
+      "screen": "Permission info / Add the Widget",
+      "screens": ["02", "03"]
+    },
+    {
+      "title": "Unexplained rail jargon (Tatkal, Anubhog, AC classes) in an en-GB app",
+      "severity": "minor",
+      "screen": "Permission info / New Route",
+      "screens": ["02", "09"]
+    }
+  ]
+}

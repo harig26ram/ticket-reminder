@@ -57,6 +57,8 @@ import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.StaggerDelay
 import kotlinx.coroutines.launch
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * RouteCard — displays a single route with:
@@ -79,7 +81,11 @@ fun RouteCard(
     modifier: Modifier = Modifier,
 ) {
     val travelClassColor = travelClassBadgeColor(route.travelClass)
-    val travelClassLabel = route.travelClass.code
+    val travelClassLabel = route.travelClass.displayName
+    
+    // Time formatter for display
+    val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    val timeRange = "${route.departureTime.format(timeFormatter)} – ${route.arrivalTime.format(timeFormatter)}"
 
     // Swipe-to-dismiss state
     val swipeOffsetX = remember { mutableStateOf(0f) }
@@ -196,7 +202,7 @@ fun RouteCard(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Train number chip + name + delete button
+                    // Train number chip + name
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -227,53 +233,50 @@ fun RouteCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-
-                        // Delete button (fallback for non-swipe users)
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete route",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .fillMaxWidth()
-                                .clickable {
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    isDismissed.value = true
-                                }
-                                .padding(8.dp),
-                        )
                     }
 
-                    // FROM → TO
-                    Row(
+                    // FROM → TO with time range
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = route.fromStationCode,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowForward,
+                                contentDescription = "to",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = route.toStationCode,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        // Time range
                         Text(
-                            text = route.fromStationCode,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Icon(
-                            imageVector = Icons.Default.ArrowForward,
-                            contentDescription = "to",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = route.toStationCode,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = timeRange,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
-                    // Badges row: travel class + tatkal
+                    // Badges row: travel class + tatkal + delete fallback
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Travel class badge
                         Box(
@@ -303,12 +306,27 @@ fun RouteCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "Tatkal",
+                                    text = "Tatkal Quota",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                         }
+
+                        // Delete button fallback (moved to end with spacing)
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete route",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .padding(start = 8.dp, end = 8.dp)
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    isDismissed.value = true
+                                }
+                                .padding(8.dp),
+                        )
                     }
                 }
             }
