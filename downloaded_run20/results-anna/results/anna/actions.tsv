@@ -1,0 +1,38 @@
+0	screen	results/anna/01.xml	1080	1920
+1796536188	adb	shell	input	tap	540	1363
+0	screen	results/anna/02.xml	1080	1920
+1796536201	adb	shell	input	tap	540	1527
+0	screen	results/anna/03.xml	1080	1920
+1796536215	adb	shell	input	tap	540	1660
+0	screen	results/anna/04.xml	1080	1920
+1796536224	adb	shell	input	tap	948	1644
+0	screen	results/anna/05.xml	1080	1920
+0	type	Tatkal Express
+0	screen	results/anna/06.xml	1080	1920
+1796536250	adb	shell	input	tap	540	378
+0	screen	results/anna/07.xml	1080	1920
+1796536261	adb	shell	input	tap	540	733
+0	screen	results/anna/08.xml	1080	1920
+0	type	Morning Delhi to Agra
+0	screen	results/anna/09.xml	1080	1920
+1796536282	keyboard	shown
+1796536282	adb	shell	input	keyevent	KEYCODE_BACK
+0	screen	results/anna/10.xml	1080	1920
+1796536291	adb	shell	input	tap	450	1059
+0	screen	results/anna/11.xml	1080	1920
+1796536299	adb	shell	input	tap	579	1349
+0	screen	results/anna/12.xml	1080	1920
+1796536306	adb	shell	input	tap	954	1059
+0	screen	results/anna/13.xml	1080	1920
+1796536314	adb	shell	input	tap	538	701
+1796536316	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-27.xml
+1796536316	adb	shell	input	tap	538	701
+1796536318	tree	/home/runner/work/ticket-reminder-testers/ticket-reminder-testers/results/anna/tree-29.xml
+1796536318	adb	shell	input	tap	538	701
+0	screen	results/anna/14.xml	1080	1920
+1796536326	adb	shell	input	tap	579	1349
+0	screen	results/anna/15.xml	1080	1920
+1796536334	adb	shell	input	tap	267	1717
+0	screen	results/anna/16.xml	1080	1920
+1796536342	adb	shell	input	tap	898	168
+0	screen	results/anna/17.xml	1080	1920

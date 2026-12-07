@@ -223,9 +223,9 @@ fun RouteCard(
                         Text(
                             text = route.name,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
 
                         // Delete button (fallback for non-swipe users)
