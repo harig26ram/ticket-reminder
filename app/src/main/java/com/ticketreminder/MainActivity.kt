@@ -34,5 +34,7 @@ class MainActivity : ComponentActivity() {
                 AppNavHost(container = container)
             }
         }
+        // Non-blocking update check on launch
+        container.updateCoordinator.checkOnLaunch()
     }
 }

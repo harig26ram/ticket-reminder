@@ -11,6 +11,13 @@ import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.ui.settings.SettingsScreen
+import com.ticketreminder.update.UpdateChecker
+import com.ticketreminder.update.UpdateCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+import kotlinx.serialization.json.Json
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +39,7 @@ class SettingsScreenTest {
     val composeRule = createComposeRule()
 
     private lateinit var testPrefs: SharedPreferences
+    private lateinit var testUpdateCoordinator: UpdateCoordinator
     private val grantedPermissionGate = object : PermissionGate {
         override fun canScheduleExact(context: Context): Boolean = true
     }
@@ -43,6 +51,19 @@ class SettingsScreenTest {
         testPrefs = context.getSharedPreferences("test_settings", Context.MODE_PRIVATE)
         testPrefs.edit().clear().apply()
         testPrefs.edit().putString("chart_rule_version", ChartRuleVersion.DEC_2025.name).apply()
+
+        // Create a test UpdateCoordinator with minimal dependencies
+        val testChecker = UpdateChecker(
+            client = OkHttpClient(),
+            json = Json { ignoreUnknownKeys = true },
+            repo = "test/repo",
+        )
+        testUpdateCoordinator = UpdateCoordinator(
+            context = context,
+            checker = testChecker,
+            prefs = testPrefs,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        )
     }
 
     @Test
@@ -53,6 +74,7 @@ class SettingsScreenTest {
                     onBack = {},
                     permissionGate = grantedPermissionGate,
                     prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator,
                 )
             }
         }
@@ -76,6 +98,7 @@ class SettingsScreenTest {
                     onBack = {},
                     permissionGate = grantedPermissionGate,
                     prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator,
                 )
             }
         }
@@ -99,6 +122,7 @@ class SettingsScreenTest {
                     onBack = {},
                     permissionGate = deniedPermissionGate,
                     prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator,
                 )
             }
         }
@@ -119,6 +143,7 @@ class SettingsScreenTest {
                     onBack = {},
                     permissionGate = grantedPermissionGate,
                     prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator,
                 )
             }
         }
@@ -136,6 +161,7 @@ class SettingsScreenTest {
                     onBack = {},
                     permissionGate = grantedPermissionGate,
                     prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator,
                 )
             }
         }

@@ -49,6 +49,7 @@ import com.ticketreminder.tracking.NtesTrackingSource
 import com.ticketreminder.tracking.RailRadarTrackingSource
 import com.ticketreminder.ui.routes.RoutesScreen
 import com.ticketreminder.ui.settings.SettingsScreen
+import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -222,6 +223,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 permissionGate = permissionGate,
                 prefs = prefs,
+                updateCoordinator = container.updateCoordinator,
             )
         }
 
@@ -235,6 +237,17 @@ fun AppNavHost(
                 }
             })
         }
+    }
+
+    // Update dialog overlay — observes coordinator state
+    val updateState by container.updateCoordinator.state.collectAsStateWithLifecycle()
+    if (updateState.showDialog) {
+        UpdateDialog(
+            state = updateState,
+            onUpdate = { container.updateCoordinator.startDownload() },
+            onDismiss = { container.updateCoordinator.dismissDialog() },
+            onLater = { container.updateCoordinator.dismissForVersion() },
+        )
     }
 }
 

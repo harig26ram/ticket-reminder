@@ -41,8 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.update.UpdateCoordinator
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.StaggerDelay
@@ -60,6 +62,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     permissionGate: PermissionGate = PermissionGate.DEFAULT,
     prefs: android.content.SharedPreferences,
+    updateCoordinator: UpdateCoordinator,
 ) {
     val context = LocalContext.current
 
@@ -77,6 +80,10 @@ fun SettingsScreen(
 
     // Exact alarm granted state
     val exactAlarmGranted = remember { mutableStateOf(permissionGate.canScheduleExact(context)) }
+
+    // Update check state
+    var checkingForUpdates by remember { mutableStateOf(false) }
+    var updateCheckResult by remember { mutableStateOf<String?>(null) }
 
     // Refresh permission state when screen becomes visible
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -281,6 +288,66 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Open", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        item { Divider() }
+
+        // App Updates Section
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "App Updates",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Current version: ${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            checkingForUpdates = true
+                            updateCheckResult = null
+                            updateCoordinator.checkManual { info ->
+                                checkingForUpdates = false
+                                updateCheckResult = if (info != null) {
+                                    "Version ${info.version} is available!"
+                                } else {
+                                    "You're up to date."
+                                }
+                            }
+                        },
+                        enabled = !checkingForUpdates,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = if (checkingForUpdates) "Checking..." else "Check for updates",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    updateCheckResult?.let { result ->
+                        Text(
+                            text = result,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (result.contains("available")) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                 }
             }

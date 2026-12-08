@@ -13,6 +13,8 @@ import com.ticketreminder.datasource.RailRadarFallbackSource
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.update.UpdateChecker
+import com.ticketreminder.update.UpdateCoordinator
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +73,21 @@ class AppContainer(context: Context) {
 
     /** Json for kotlinx.serialization (ignore unknown keys for forward compat). */
     val json: Json = Json { ignoreUnknownKeys = true }
+
+    /** Update checker: fetches latest GitHub Release for auto-update. */
+    val updateChecker: UpdateChecker = UpdateChecker(
+        client = httpClient,
+        json = json,
+        repo = com.ticketreminder.BuildConfig.GITHUB_REPO,
+    )
+
+    /** Update coordinator: manages check → dialog → download → install flow. */
+    val updateCoordinator: UpdateCoordinator = UpdateCoordinator(
+        context = appContext,
+        checker = updateChecker,
+        prefs = prefs,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    )
 
     /** Primary schedule source: erail.in (HTML/JSON-ish two-step flow). */
     private val erailSource: TrainDataSource = ErailScheduleSource(httpClient, json)
