@@ -386,7 +386,7 @@ fun SettingsScreen(
                     }
                     Divider()
                     Text(
-                        text = "Booking Reminder v1.0.0 (1)",
+                        text = "Booking Reminder v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
