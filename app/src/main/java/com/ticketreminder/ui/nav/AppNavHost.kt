@@ -51,6 +51,9 @@ import com.ticketreminder.tracking.NtesTrackingSource
 import com.ticketreminder.tracking.RailRadarTrackingSource
 import com.ticketreminder.ui.routes.RoutesScreen
 import com.ticketreminder.ui.routes.HomeMapScreen
+import com.ticketreminder.ui.stations.StationExplorerScreen
+import com.ticketreminder.ui.stations.Station3DView
+import com.ticketreminder.ui.stations.sampleStations
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
@@ -172,17 +175,25 @@ fun AppNavHost(
 
             // stations — station explorer screen
             composable("stations") {
-                // TODO: Phase 3 — StationExplorerScreen
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Station Explorer — Coming in Phase 3",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                StationExplorerScreen(
+                    onStationClick = { station ->
+                        // Navigate to 3D view
+                        navController.navigate("station3d/${station.code}")
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // station3d/{code} — 3D station view
+            composable("station3d/{code}") { backStackEntry ->
+                val code = backStackEntry.arguments?.getString("code") ?: ""
+                val station = sampleStations.find { it.code == code }
+                    ?: sampleStations.first()
+
+                Station3DView(
+                    station = station,
+                    onBack = { navController.popBackStack() },
+                )
             }
 
             // tracking — enhanced live tracking screen
