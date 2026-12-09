@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home — List View</title>
+  <link rel="stylesheet" href="colors.css">
+  <style>
+    .top-bar {
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .top-bar h1 {
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .top-bar-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    /* Quick Stats */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 0 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Section header */
+    .section-title {
+      padding: 0 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .section-title h2 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .section-title a {
+      font-size: 14px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    /* Route cards */
+    .route-list {
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .route-card {
+      background: var(--bg-card);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .route-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px var(--shadow);
+    }
+
+    .route-card::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px 0 0 4px;
+    }
+
+    .route-card.delayed::before {
+      background: var(--warning);
+    }
+
+    .route-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .route-train-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .route-train-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent-container);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .route-train-number {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .route-train-name {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Route path visualization */
+    .route-path {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin: 12px 0;
+      padding: 0 4px;
+    }
+
+    .route-endpoint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .route-endpoint .code {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .route-endpoint .name {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .route-line-connector {
+      flex: 1;
+      height: 2px;
+      background: var(--border-light);
+      position: relative;
+      margin: 0 8px;
+    }
+
+    .route-line-connector::after {
+      content: '→';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--bg-card);
+      padding: 0 6px;
+      color: var(--accent);
+      font-size: 14px;
+    }
+
+    .route-line-connector .train-dot {
+      position: absolute;
+      top: 50%;
+      left: 60%;
+      transform: translate(-50%, -50%);
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 2px solid var(--bg-card);
+    }
+
+    .route-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .route-class-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-elevated);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .route-time {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      right: 24px;
+      bottom: 100px;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--accent);
+      color: var(--bg-primary);
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 20px var(--accent);
+      z-index: 50;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span class="icons"><span>📶</span><span>🔋</span></span>
+    </div>
+
+    <div class="screen-content">
+      <!-- Top Bar -->
+      <div class="top-bar">
+        <h1>My Routes</h1>
+        <div class="top-bar-actions">
+          <button class="icon-btn">🔍</button>
+          <button class="icon-btn">⚙️</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value">3</div>
+          <div class="stat-label">Active</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">12</div>
+          <div class="stat-label">Trips</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:var(--warning)">1</div>
+          <div class="stat-label">Delayed</div>
+        </div>
+      </div>
+
+      <!-- Section -->
+      <div class="section-title">
+        <h2>Saved Routes</h2>
+        <a href="#">See all</a>
+      </div>
+
+      <!-- Route List -->
+      <div class="route-list">
+        <div class="route-card">
+          <div class="route-card-header">
+            <div class="route-train-info">
+              <div class="route-train-icon">🚂</div>
+              <div>
+                <div class="route-train-number">#12951</div>
+                <div class="route-train-name">Mumbai Rajdhani Express</div>
+              </div>
+            </div>
+            <span class="badge badge-success">On time</span>
+          </div>
+          <div class="route-path">
+            <div class="route-endpoint">
+              <span class="code">BCT</span>
+              <span class="name">Mumbai</span>
+            </div>
+            <div class="route-line-connector">
+              <div class="train-dot"></div>
+            </div>
+            <div class="route-endpoint">
+              <span class="code">NDLS</span>
+              <span class="name">Delhi</span>
+            </div>
+          </div>
+          <div class="route-footer">
+            <span class="route-class-badge">2A · Tatkal</span>
+            <span class="route-time">Dep 16:25 · Arr 08:15</span>
+          </div>
+        </div>
+
+        <div class="route-card delayed">
+          <div class="route-card-header">
+            <div class="route-train-info">
+              <div class="route-train-icon">🚂</div>
+              <div>
+                <div class="route-train-number">#12002</div>
+                <div class="route-train-name">Chennai Express</div>
+              </div>
+            </div>
+            <span class="badge badge-warning">15 min late</span>
+          </div>
+          <div class="route-path">
+            <div class="route-endpoint">
+              <span class="code">CSMT</span>
+              <span class="name">Mumbai</span>
+            </div>
+            <div class="route-line-connector">
+              <div class="train-dot" style="left:45%"></div>
+            </div>
+            <div class="route-endpoint">
+              <span class="code">MAS</span>
+              <span class="name">Chennai</span>
+            </div>
+          </div>
+          <div class="route-footer">
+            <span class="route-class-badge">3A</span>
+            <span class="route-time">Dep 17:00 · Arr 18:30</span>
+          </div>
+        </div>
+
+        <div class="route-card">
+          <div class="route-card-header">
+            <div class="route-train-info">
+              <div class="route-train-icon">🚂</div>
+              <div>
+                <div class="route-train-number">#12301</div>
+                <div class="route-train-name">Howrah Rajdhani Express</div>
+              </div>
+            </div>
+            <span class="badge badge-success">On time</span>
+          </div>
+          <div class="route-path">
+            <div class="route-endpoint">
+              <span class="code">HWH</span>
+              <span class="name">Kolkata</span>
+            </div>
+            <div class="route-line-connector">
+              <div class="train-dot" style="left:70%"></div>
+            </div>
+            <div class="route-endpoint">
+              <span class="code">NDLS</span>
+              <span class="name">Delhi</span>
+            </div>
+          </div>
+          <div class="route-footer">
+            <span class="route-class-badge">1A</span>
+            <span class="route-time">Dep 16:55 · Arr 10:35</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAB -->
+    <button class="fab">+</button>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+      <a href="home-map.html" class="nav-item">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Map</span>
+      </a>
+      <a href="home-list.html" class="nav-item active">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">Routes</span>
+      </a>
+      <a href="stations.html" class="nav-item">
+        <span class="nav-icon">🚉</span>
+        <span class="nav-label">Stations</span>
+      </a>
+      <a href="tracking.html" class="nav-item">
+        <span class="nav-icon">🚂</span>
+        <span class="nav-label">Track</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const saved = localStorage.getItem('preview-theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  </script>
+</body>
+</html>

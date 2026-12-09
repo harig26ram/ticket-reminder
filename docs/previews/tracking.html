@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Tracking</title>
+  <link rel="stylesheet" href="colors.css">
+  <style>
+    .top-bar {
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .train-title {
+      flex: 1;
+    }
+
+    .train-title .number {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .train-title .name {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    /* Status banner */
+    .status-banner {
+      margin: 0 16px 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-banner.on-time {
+      background: var(--success-container);
+      border: 1px solid var(--success);
+    }
+
+    .status-banner .status-icon {
+      font-size: 24px;
+    }
+
+    .status-banner .status-text {
+      flex: 1;
+    }
+
+    .status-banner .status-text .primary {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--success);
+    }
+
+    .status-banner .status-text .secondary {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Map preview */
+    .map-preview {
+      margin: 0 16px 16px;
+      height: 180px;
+      border-radius: 16px;
+      background: var(--map-bg);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-preview .map-road {
+      position: absolute;
+      background: var(--map-road);
+      border-radius: 2px;
+    }
+
+    .map-preview .route-trail {
+      position: absolute;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      top: 90px;
+      left: 40px;
+      width: 200px;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .map-preview .train-dot {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 3px solid var(--bg-primary);
+      top: 81px;
+      left: 180px;
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 12px var(--accent); }
+      50% { box-shadow: 0 0 24px var(--accent); }
+    }
+
+    .map-preview .station-marker {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: var(--text-secondary);
+      border-radius: 50%;
+      border: 2px solid var(--bg-primary);
+    }
+
+    .map-preview .map-label {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    /* Progress timeline */
+    .timeline-section {
+      padding: 0 16px;
+    }
+
+    .timeline-section h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .timeline {
+      position: relative;
+      padding-left: 32px;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 11px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .timeline-item {
+      position: relative;
+      padding-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .timeline-item:last-child {
+      padding-bottom: 0;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: -32px;
+      top: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      z-index: 1;
+    }
+
+    .timeline-item.passed .timeline-dot {
+      background: var(--success);
+      border-color: var(--success);
+      color: white;
+    }
+
+    .timeline-item.current .timeline-dot {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .timeline-item.current .timeline-dot::after {
+      content: '';
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0.3;
+      animation: ripple 2s infinite;
+    }
+
+    @keyframes ripple {
+      0% { transform: scale(0.8); opacity: 0.3; }
+      100% { transform: scale(1.5); opacity: 0; }
+    }
+
+    .timeline-station {
+      flex: 1;
+    }
+
+    .timeline-station .name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .timeline-station .code {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .timeline-station .status {
+      font-size: 13px;
+      margin-top: 4px;
+      color: var(--text-secondary);
+    }
+
+    .timeline-station .status.delayed {
+      color: var(--warning);
+    }
+
+    .timeline-time {
+      text-align: right;
+      flex-shrink: 0;
+      margin-left: 12px;
+    }
+
+    .timeline-time .scheduled {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .timeline-time .actual {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .timeline-time .actual.delayed {
+      color: var(--warning);
+    }
+
+    /* Next station highlight */
+    .next-station-card {
+      margin: 16px;
+      padding: 16px;
+      background: var(--accent-container);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .next-station-card .next-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .next-station-card .next-info {
+      flex: 1;
+    }
+
+    .next-station-card .next-label {
+      font-size: 12px;
+      color: var(--accent-text);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .next-station-card .next-name {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .next-station-card .next-eta {
+      font-size: 14px;
+      color: var(--accent-text);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span class="icons"><span>📶</span><span>🔋</span></span>
+    </div>
+
+    <div class="screen-content">
+      <!-- Top Bar -->
+      <div class="top-bar">
+        <button class="back-btn">←</button>
+        <div class="train-title">
+          <div class="number">#12951</div>
+          <div class="name">Mumbai Rajdhani Express</div>
+        </div>
+        <span class="badge badge-success">Live</span>
+      </div>
+
+      <!-- Status Banner -->
+      <div class="status-banner on-time">
+        <span class="status-icon">✅</span>
+        <div class="status-text">
+          <div class="primary">Running on time</div>
+          <div class="secondary">Next stop: Kota Jn in 45 min</div>
+        </div>
+      </div>
+
+      <!-- Map Preview -->
+      <div class="map-preview">
+        <div class="map-road" style="width:100%;height:2px;top:40px;"></div>
+        <div class="map-road" style="width:100%;height:2px;top:140px;"></div>
+        <div class="map-road" style="width:2px;height:100%;left:80px;"></div>
+        <div class="map-road" style="width:2px;height:100%;left:200px;"></div>
+        <div class="route-trail"></div>
+        <div class="train-dot"></div>
+        <div class="station-marker" style="top:86px;left:40px;"></div>
+        <div class="station-marker" style="top:86px;left:120px;"></div>
+        <div class="station-marker" style="top:86px;left:240px;"></div>
+        <div class="station-marker" style="top:86px;left:320px;"></div>
+        <div class="map-label">📍 Live position · Updated 30s ago</div>
+      </div>
+
+      <!-- Next Station -->
+      <div class="next-station-card">
+        <div class="next-icon">🚉</div>
+        <div class="next-info">
+          <div class="next-label">Next Station</div>
+          <div class="next-name">Kota Jn (KOTA)</div>
+          <div class="next-eta">ETA: 10:26 AM · 45 minutes away</div>
+        </div>
+      </div>
+
+      <!-- Timeline -->
+      <div class="timeline-section">
+        <h2>Station Timeline</h2>
+        <div class="timeline">
+          <div class="timeline-item passed">
+            <div class="timeline-dot">✓</div>
+            <div class="timeline-station">
+              <div class="name">Mumbai Central</div>
+              <div class="code">BCT</div>
+              <div class="status">Departed on time</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">16:25</div>
+              <div class="actual">16:25</div>
+            </div>
+          </div>
+
+          <div class="timeline-item passed">
+            <div class="timeline-dot">✓</div>
+            <div class="timeline-station">
+              <div class="name">Vapi</div>
+              <div class="code">VAPI</div>
+              <div class="status">Passed</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">17:54</div>
+              <div class="actual">17:56</div>
+            </div>
+          </div>
+
+          <div class="timeline-item passed">
+            <div class="timeline-dot">✓</div>
+            <div class="timeline-station">
+              <div class="name">Surat</div>
+              <div class="code">ST</div>
+              <div class="status">Passed</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">18:47</div>
+              <div class="actual">18:50</div>
+            </div>
+          </div>
+
+          <div class="timeline-item current">
+            <div class="timeline-dot">●</div>
+            <div class="timeline-station">
+              <div class="name">Ratlam Jn</div>
+              <div class="code">RTM</div>
+              <div class="status">Current location</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">20:35</div>
+              <div class="actual" style="color:var(--accent)">20:35</div>
+            </div>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-station">
+              <div class="name">Kota Jn</div>
+              <div class="code">KOTA</div>
+              <div class="status">Next stop · ETA 10:26 AM</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">22:15</div>
+              <div class="actual">—</div>
+            </div>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div class="timeline-station">
+              <div class="name">New Delhi</div>
+              <div class="code">NDLS</div>
+              <div class="status">Final destination</div>
+            </div>
+            <div class="timeline-time">
+              <div class="scheduled">08:15</div>
+              <div class="actual">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+      <a href="home-map.html" class="nav-item">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Map</span>
+      </a>
+      <a href="home-list.html" class="nav-item">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">Routes</span>
+      </a>
+      <a href="stations.html" class="nav-item">
+        <span class="nav-icon">🚉</span>
+        <span class="nav-label">Stations</span>
+      </a>
+      <a href="tracking.html" class="nav-item active">
+        <span class="nav-icon">🚂</span>
+        <span class="nav-label">Track</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const saved = localStorage.getItem('preview-theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  </script>
+</body>
+</html>

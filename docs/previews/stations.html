@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Station Explorer</title>
+  <link rel="stylesheet" href="colors.css">
+  <style>
+    .top-bar {
+      padding: 16px;
+    }
+
+    .top-bar h1 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    /* Search */
+    .search-box {
+      background: var(--bg-elevated);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .search-box .icon {
+      color: var(--text-muted);
+      font-size: 18px;
+    }
+
+    .search-box input {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Popular stations */
+    .popular-section {
+      padding: 20px 16px 0;
+    }
+
+    .popular-section h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-size: 13px;
+    }
+
+    .popular-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .popular-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .popular-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .station-code-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--accent-container);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .station-info {
+      min-width: 0;
+    }
+
+    .station-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .station-city {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Station list */
+    .station-list-section {
+      padding: 20px 16px;
+    }
+
+    .station-list-section h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-size: 13px;
+    }
+
+    .station-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .station-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .station-row:hover {
+      border-color: var(--accent);
+    }
+
+    .station-row .station-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .station-row .station-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .station-row .station-details .name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .station-row .station-details .meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .station-row .station-trains {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .station-row .station-trains .count {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .station-row .station-trains .label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .station-row .arrow {
+      color: var(--text-muted);
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span class="icons"><span>📶</span><span>🔋</span></span>
+    </div>
+
+    <div class="screen-content">
+      <!-- Top Bar -->
+      <div class="top-bar">
+        <h1>Stations</h1>
+        <div class="search-box">
+          <span class="icon">🔍</span>
+          <input type="text" placeholder="Search station name or code...">
+        </div>
+      </div>
+
+      <!-- Popular Stations -->
+      <div class="popular-section">
+        <h2>Popular Stations</h2>
+        <div class="popular-grid">
+          <div class="popular-card">
+            <div class="station-code-badge">NDLS</div>
+            <div class="station-info">
+              <div class="station-name">New Delhi</div>
+              <div class="station-city">Delhi</div>
+            </div>
+          </div>
+          <div class="popular-card">
+            <div class="station-code-badge">BCT</div>
+            <div class="station-info">
+              <div class="station-name">Mumbai Central</div>
+              <div class="station-city">Mumbai</div>
+            </div>
+          </div>
+          <div class="popular-card">
+            <div class="station-code-badge">HWH</div>
+            <div class="station-info">
+              <div class="station-name">Howrah Jn</div>
+              <div class="station-city">Kolkata</div>
+            </div>
+          </div>
+          <div class="popular-card">
+            <div class="station-code-badge">MAS</div>
+            <div class="station-info">
+              <div class="station-name">Chennai Central</div>
+              <div class="station-city">Chennai</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Station List -->
+      <div class="station-list-section">
+        <h2>All Stations</h2>
+        <div class="station-list">
+          <div class="station-row">
+            <div class="station-icon">🚉</div>
+            <div class="station-details">
+              <div class="name">Ahmedabad Jn</div>
+              <div class="meta">
+                <span>ADI</span>
+                <span>·</span>
+                <span>Gujarat</span>
+              </div>
+            </div>
+            <div class="station-trains">
+              <div class="count">48</div>
+              <div class="label">trains</div>
+            </div>
+            <span class="arrow">›</span>
+          </div>
+
+          <div class="station-row">
+            <div class="station-icon">🚉</div>
+            <div class="station-details">
+              <div class="name">Bangalore City</div>
+              <div class="meta">
+                <span>SBC</span>
+                <span>·</span>
+                <span>Karnataka</span>
+              </div>
+            </div>
+            <div class="station-trains">
+              <div class="count">62</div>
+              <div class="label">trains</div>
+            </div>
+            <span class="arrow">›</span>
+          </div>
+
+          <div class="station-row">
+            <div class="station-icon">🚉</div>
+            <div class="station-details">
+              <div class="name">Jaipur Jn</div>
+              <div class="meta">
+                <span>JP</span>
+                <span>·</span>
+                <span>Rajasthan</span>
+              </div>
+            </div>
+            <div class="station-trains">
+              <div class="count">55</div>
+              <div class="label">trains</div>
+            </div>
+            <span class="arrow">›</span>
+          </div>
+
+          <div class="station-row">
+            <div class="station-icon">🚉</div>
+            <div class="station-details">
+              <div class="name">Lucknow Charbagh</div>
+              <div class="meta">
+                <span>LKO</span>
+                <span>·</span>
+                <span>Uttar Pradesh</span>
+              </div>
+            </div>
+            <div class="station-trains">
+              <div class="count">41</div>
+              <div class="label">trains</div>
+            </div>
+            <span class="arrow">›</span>
+          </div>
+
+          <div class="station-row">
+            <div class="station-icon">🚉</div>
+            <div class="station-details">
+              <div class="name">Pune Jn</div>
+              <div class="meta">
+                <span>PUNE</span>
+                <span>·</span>
+                <span>Maharashtra</span>
+              </div>
+            </div>
+            <div class="station-trains">
+              <div class="count">38</div>
+              <div class="label">trains</div>
+            </div>
+            <span class="arrow">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+      <a href="home-map.html" class="nav-item">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Map</span>
+      </a>
+      <a href="home-list.html" class="nav-item">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">Routes</span>
+      </a>
+      <a href="stations.html" class="nav-item active">
+        <span class="nav-icon">🚉</span>
+        <span class="nav-label">Stations</span>
+      </a>
+      <a href="tracking.html" class="nav-item">
+        <span class="nav-icon">🚂</span>
+        <span class="nav-label">Track</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const saved = localStorage.getItem('preview-theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  </script>
+</body>
+</html>

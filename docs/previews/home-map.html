@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home — Map View</title>
+  <link rel="stylesheet" href="colors.css">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    /* Fallback map background — subtle Material style */
+    .map-fallback {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--map-bg);
+      z-index: 0;
+    }
+    .map-fallback::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image: 
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.4;
+    }
+  </style>
+  <style>
+    .map-container {
+      position: absolute;
+      top: 54px;
+      left: 0;
+      right: 0;
+      bottom: 80px;
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Search bar */
+    .search-bar {
+      position: absolute;
+      top: 66px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      background: var(--bg-elevated);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-2);
+    }
+
+    .search-bar .search-icon { color: var(--text-muted); font-size: 18px; }
+
+    .search-bar input {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .search-bar input::placeholder { color: var(--text-muted); }
+
+    /* Map controls */
+    .map-controls {
+      position: absolute;
+      right: 16px;
+      top: 140px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .map-ctrl-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow-1);
+    }
+
+    /* Bottom sheet */
+    .bottom-sheet {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: var(--bg-secondary);
+      border-radius: 24px 24px 0 0;
+      padding: 12px 16px 24px;
+      box-shadow: 0 -2px 12px rgba(0,0,0,0.25);
+      max-height: 320px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+    }
+
+    .bottom-sheet::-webkit-scrollbar { display: none; }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      background: var(--border-light);
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .sheet-header h2 { font-size: 20px; font-weight: 700; }
+
+    /* Route cards */
+    .route-card {
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .route-card:hover { border-color: var(--accent); transform: translateX(4px); }
+
+    .route-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-container);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .route-info { flex: 1; min-width: 0; }
+
+    .route-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .route-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .route-status { flex-shrink: 0; }
+
+    /* FAB */
+    .fab {
+      position: absolute;
+      right: 16px;
+      bottom: 340px;
+      z-index: 25;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--accent);
+      color: var(--bg-primary);
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-3);
+      transition: transform 0.2s ease;
+    }
+
+    .fab:hover { transform: scale(1.05); box-shadow: var(--shadow-3); }
+
+    /* Custom marker styles — Material Design */
+    .train-marker {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: var(--shadow-2);
+      transition: transform 0.2s ease;
+    }
+
+    .train-marker:hover { transform: scale(1.1); }
+    .train-marker.delayed { background: var(--warning); }
+
+    .train-marker-label {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-1);
+      pointer-events: none;
+    }
+
+    .station-marker {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      border: 2px solid var(--bg-primary);
+      box-shadow: var(--shadow-1);
+    }
+
+    .station-marker.major {
+      width: 16px;
+      height: 16px;
+      background: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span class="icons"><span>📶</span><span>🔋</span></span>
+    </div>
+
+    <!-- Map Area -->
+    <div class="map-container">
+      <div id="map"></div>
+
+      <!-- Search Bar -->
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Search train, station, or route...">
+      </div>
+
+      <!-- Map Controls -->
+      <div class="map-controls">
+        <button class="map-ctrl-btn" onclick="map.easeTo({center: [77.2090, 28.6139], zoom: 5})">📍</button>
+        <button class="map-ctrl-btn" onclick="map.easeTo({pitch: 45})">3D</button>
+      </div>
+
+      <!-- FAB -->
+      <button class="fab">+</button>
+
+      <!-- Bottom Sheet -->
+      <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Your Routes</h2>
+          <span class="badge badge-accent">3 active</span>
+        </div>
+
+        <div class="route-card">
+          <div class="route-icon">🚂</div>
+          <div class="route-info">
+            <div class="route-name">Mumbai Rajdhani Express</div>
+            <div class="route-meta"><span>12951</span><span>·</span><span>Mumbai → Delhi</span></div>
+          </div>
+          <div class="route-status"><span class="badge badge-success">On time</span></div>
+        </div>
+
+        <div class="route-card">
+          <div class="route-icon">🚂</div>
+          <div class="route-info">
+            <div class="route-name">Howrah Rajdhani Express</div>
+            <div class="route-meta"><span>12301</span><span>·</span><span>Kolkata → Delhi</span></div>
+          </div>
+          <div class="route-status"><span class="badge badge-success">On time</span></div>
+        </div>
+
+        <div class="route-card">
+          <div class="route-icon">🚂</div>
+          <div class="route-info">
+            <div class="route-name">Chennai Express</div>
+            <div class="route-meta"><span>12002</span><span>·</span><span>Mumbai → Chennai</span></div>
+          </div>
+          <div class="route-status"><span class="badge badge-warning">15 min late</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+      <a href="home-map.html" class="nav-item active">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Map</span>
+      </a>
+      <a href="home-list.html" class="nav-item">
+        <span class="nav-icon">📋</span>
+        <span class="nav-label">Routes</span>
+      </a>
+      <a href="stations.html" class="nav-item">
+        <span class="nav-icon">🚉</span>
+        <span class="nav-label">Stations</span>
+      </a>
+      <a href="tracking.html" class="nav-item">
+        <span class="nav-icon">🚂</span>
+        <span class="nav-label">Track</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    // Restore theme
+    const saved = localStorage.getItem('preview-theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+
+    // CSS-based map with SVG overlays (no external tile dependency)
+    const mapEl = document.getElementById('map');
+    
+    // Create fallback map background
+    const fallback = document.createElement('div');
+    fallback.className = 'map-fallback';
+    mapEl.appendChild(fallback);
+
+    // Indian cities approximate positions (percentage-based for the map area)
+    const stations = [
+      { code: 'NDLS', name: 'New Delhi', x: 48, y: 30, major: true },
+      { code: 'BCT', name: 'Mumbai Central', x: 18, y: 62, major: true },
+      { code: 'HWH', name: 'Howrah Jn', x: 82, y: 42, major: true },
+      { code: 'MAS', name: 'Chennai Central', x: 52, y: 85, major: true },
+      { code: 'KOTA', name: 'Kota Jn', x: 38, y: 42, major: false },
+      { code: 'RTM', name: 'Ratlam Jn', x: 32, y: 50, major: false },
+      { code: 'ST', name: 'Surat', x: 22, y: 55, major: false },
+      { code: 'VAPI', name: 'Vapi', x: 20, y: 58, major: false },
+      { code: 'JP', name: 'Jaipur Jn', x: 35, y: 32, major: false },
+      { code: 'BPL', name: 'Bhopal Jn', x: 42, y: 52, major: false },
+    ];
+
+    // Create SVG for routes and markers
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.style.position = 'absolute';
+    svg.style.top = '0';
+    svg.style.left = '0';
+    svg.style.zIndex = '5';
+    svg.style.pointerEvents = 'none';
+
+    // Define routes as paths
+    const routes = [
+      { id: '12951', status: 'ontime', points: [[18,62],[20,58],[22,55],[32,50],[38,42],[48,30]] },
+      { id: '12301', status: 'ontime', points: [[82,42],[70,35],[60,32],[52,30],[48,30]] },
+      { id: '12002', status: 'delayed', points: [[18,62],[25,58],[32,55],[42,52],[48,50],[52,85]] },
+    ];
+
+    // Draw routes — clean Material style
+    routes.forEach(route => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const d = route.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]}% ${p[1]}%`).join(' ');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', route.status === 'delayed' ? '#F59E0B' : '#22C55E');
+      path.setAttribute('stroke-width', '3');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('opacity', '0.7');
+      svg.appendChild(path);
+    });
+
+    mapEl.appendChild(svg);
+
+    // Add station markers
+    stations.forEach(s => {
+      const marker = document.createElement('div');
+      marker.style.cssText = `
+        position: absolute;
+        left: ${s.x}%;
+        top: ${s.y}%;
+        transform: translate(-50%, -50%);
+        z-index: 10;
+        pointer-events: auto;
+        cursor: pointer;
+      `;
+
+      const dot = document.createElement('div');
+      dot.style.cssText = `
+        width: ${s.major ? '16px' : '10px'};
+        height: ${s.major ? '16px' : '10px'};
+        border-radius: 50%;
+        background: ${s.major ? 'var(--accent)' : 'var(--text-secondary)'};
+        border: 2px solid var(--bg-primary);
+        box-shadow: ${s.major ? '0 0 12px var(--accent)' : 'none'};
+      `;
+
+      marker.appendChild(dot);
+
+      if (s.major) {
+        const label = document.createElement('div');
+        label.textContent = s.code;
+        label.style.cssText = `
+          position: absolute;
+          top: -20px;
+          left: 50%;
+          transform: translateX(-50%);
+          font-size: 10px;
+          font-weight: 700;
+          color: var(--text-primary);
+          background: var(--bg-elevated);
+          padding: 2px 6px;
+          border-radius: 4px;
+          border: 1px solid var(--border);
+          white-space: nowrap;
+        `;
+        marker.appendChild(label);
+      }
+
+      mapEl.appendChild(marker);
+    });
+
+    // Add train markers at current positions
+    const trainPositions = [
+      { id: '12951', x: 35, y: 46, status: 'ontime', label: '12951 · On time' },
+      { id: '12002', x: 38, y: 54, status: 'delayed', label: '12002 · 15min late' },
+      { id: '12301', x: 62, y: 34, status: 'ontime', label: '12301 · On time' },
+    ];
+
+    trainPositions.forEach(t => {
+      const train = document.createElement('div');
+      train.style.cssText = `
+        position: absolute;
+        left: ${t.x}%;
+        top: ${t.y}%;
+        transform: translate(-50%, -50%);
+        z-index: 15;
+        cursor: pointer;
+      `;
+
+      const dot = document.createElement('div');
+      dot.style.cssText = `
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: ${t.status === 'delayed' ? 'var(--warning)' : 'var(--accent)'};
+        border: 3px solid var(--bg-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        box-shadow: var(--shadow-2);
+      `;
+      dot.textContent = '🚂';
+
+      const label = document.createElement('div');
+      label.textContent = t.label;
+      label.style.cssText = `
+        position: absolute;
+        top: -28px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        padding: 4px 8px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-1);
+      `;
+
+      train.appendChild(label);
+      train.appendChild(dot);
+      mapEl.appendChild(train);
+    });
+  </script>
+</body>
+</html>

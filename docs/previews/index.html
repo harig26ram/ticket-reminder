@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ticket Reminder — UI Previews</title>
+  <link rel="stylesheet" href="colors.css">
+  <style>
+    .scheme-preview {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .scheme-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="section-header">
+    <h1>🚆 Ticket Reminder</h1>
+    <p>UI redesign previews — choose a color scheme, then explore each screen</p>
+  </div>
+
+  <div class="theme-switcher">
+    <button class="theme-btn active" onclick="setTheme('midnight', this)">
+      <span class="theme-dot" style="background:#6366F1"></span>
+      Midnight Indigo
+    </button>
+    <button class="theme-btn" onclick="setTheme('saffron', this)">
+      <span class="theme-dot" style="background:#FF9933"></span>
+      Railway Saffron
+    </button>
+    <button class="theme-btn" onclick="setTheme('arctic', this)">
+      <span class="theme-dot" style="background:#0284C7"></span>
+      Arctic Light
+    </button>
+    <button class="theme-btn" onclick="setTheme('neon', this)">
+      <span class="theme-dot" style="background:#00FF88"></span>
+      Neon Transit
+    </button>
+  </div>
+
+  <div class="preview-grid">
+    <a href="home-map.html" class="preview-card">
+      <div class="preview-icon">🗺️</div>
+      <h3>Home — Map View</h3>
+      <p>FlightRadar24-style live map as home screen. Trains as moving icons, route lines, draggable bottom sheet.</p>
+      <div class="scheme-preview">
+        <div class="scheme-swatch" style="background:var(--map-bg)"></div>
+        <div class="scheme-swatch" style="background:var(--route-line)"></div>
+        <div class="scheme-swatch" style="background:var(--accent)"></div>
+      </div>
+    </a>
+
+    <a href="home-list.html" class="preview-card">
+      <div class="preview-icon">📋</div>
+      <h3>Home — List View</h3>
+      <p>Refreshed route list with quick stats, improved cards, and status indicators.</p>
+      <div class="scheme-preview">
+        <div class="scheme-swatch" style="background:var(--bg-card)"></div>
+        <div class="scheme-swatch" style="background:var(--accent)"></div>
+        <div class="scheme-swatch" style="background:var(--success)"></div>
+      </div>
+    </a>
+
+    <a href="stations.html" class="preview-card">
+      <div class="preview-icon">🚉</div>
+      <h3>Station Explorer</h3>
+      <p>Search stations, view upcoming trains, facilities, and platform info.</p>
+      <div class="scheme-preview">
+        <div class="scheme-swatch" style="background:var(--accent)"></div>
+        <div class="scheme-swatch" style="background:var(--warning)"></div>
+        <div class="scheme-swatch" style="background:var(--bg-elevated)"></div>
+      </div>
+    </a>
+
+    <a href="tracking.html" class="preview-card">
+      <div class="preview-icon">🚂</div>
+      <h3>Live Tracking</h3>
+      <p>Enhanced real-time tracking with animated train position, delay visualization, and station timeline.</p>
+      <div class="scheme-preview">
+        <div class="scheme-swatch" style="background:var(--success)"></div>
+        <div class="scheme-swatch" style="background:var(--warning)"></div>
+        <div class="scheme-swatch" style="background:var(--error)"></div>
+      </div>
+    </a>
+
+    <a href="station-3d.html" class="preview-card">
+      <div class="preview-icon">🏙️</div>
+      <h3>3D Station View</h3>
+      <p>Mini Tokyo 3D-inspired station visualization with building extrusion and animated camera.</p>
+      <div class="scheme-preview">
+        <div class="scheme-swatch" style="background:var(--map-bg)"></div>
+        <div class="scheme-swatch" style="background:var(--accent)"></div>
+        <div class="scheme-swatch" style="background:var(--text-secondary)"></div>
+      </div>
+    </a>
+  </div>
+
+  <script>
+    function setTheme(theme, btn) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      localStorage.setItem('preview-theme', theme);
+    }
+
+    // Restore saved theme
+    const saved = localStorage.getItem('preview-theme');
+    if (saved) {
+      document.documentElement.setAttribute('data-theme', saved);
+      document.querySelectorAll('.theme-btn').forEach(b => {
+        b.classList.toggle('active', b.onclick.toString().includes(saved));
+      });
+    }
+  </script>
+</body>
+</html>

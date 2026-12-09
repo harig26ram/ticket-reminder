@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ticketreminder.core.Clock
 import com.ticketreminder.data.AppContainer
@@ -57,8 +59,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * AppNavHost — Navigation host with all six routes registered:
- * - routes (start destination)
+ * AppNavHost — Navigation host with all routes registered:
+ *
+ * Bottom nav tabs:
+ * - home_map (start destination after onboarding)
+ * - home_list
+ * - stations
+ * - tracking
+ *
+ * Other routes:
  * - routeEditor?routeId={id}
  * - newTrip?routeId={id}
  * - tripDetail/{id}
@@ -66,7 +75,7 @@ import kotlinx.coroutines.launch
  * - onboarding
  *
  * Predictive back: uses NavHost defaults (no opt-out).
- * First launch → onboarding (via prefs "onboarding_done" flag); after onDone → routes.
+ * First launch → onboarding (via prefs "onboarding_done" flag); after done → home_map.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,149 +102,234 @@ fun AppNavHost(
     }
 
     // Determine start destination based on onboarding state
-    val startDestination = if (onboardingDone) "routes" else "onboarding"
+    val startDestination = if (onboardingDone) "home_map" else "onboarding"
 
-    NavHost(navController, startDestination) {
-        // routes — main screen (start destination after onboarding)
-        composable("routes") {
-            RoutesScreen(
-                routes = routes,
-                onAddRoute = { navController.navigate("routeEditor?routeId=0") },
-                onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
-                onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
-                onDeleteRoute = { routeId ->
-                    scope.launch(Dispatchers.IO) {
-                        appDao.deleteRoute(routeId)
+    // Get current route for bottom nav highlighting
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    // Routes that should show bottom nav
+    val bottomNavRoutes = setOf("home_map", "home_list", "stations", "tracking")
+
+    Scaffold(
+        bottomBar = {
+            if (currentRoute in bottomNavRoutes) {
+                BottomNavBar(
+                    currentRoute = currentRoute,
+                    onNavigate = { route ->
+                        navController.navigate(route) {
+                            popUpTo("home_map") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                },
-                permissionGate = permissionGate,
-            )
-        }
-
-        // routeEditor?routeId={id} — create or edit a route
-        composable(
-            route = "routeEditor?routeId={routeId}",
-            arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
-        ) { backStackEntry ->
-            val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
-            val editingRouteId = if (routeId > 0) routeId else null
-
-            // If editing, load the route
-            var routeToEdit by remember { mutableStateOf<Route?>(null) }
-            LaunchedEffect(routeId) {
-                if (routeId > 0) {
-                    scope.launch(Dispatchers.IO) {
-                        val route = appDao.routeById(routeId)
-                        routeToEdit = route
-                    }
-                }
-            }
-
-            RouteEditorScreen(
-                routeId = editingRouteId,
-                onSaved = {
-                    // Navigate back after save
-                    navController.popBackStack()
-                },
-                onBack = {
-                    navController.popBackStack()
-                },
-                catalogSource = catalogSource,
-                appDao = appDao,
-            )
-        }
-
-        // newTrip?routeId={id} — create a new trip for a route
-        composable(
-            route = "newTrip?routeId={routeId}",
-            arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
-        ) { backStackEntry ->
-            val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
-
-            NewTripScreen(
-                routeId = routeId,
-                onSaved = { tripId ->
-                    // Navigate to trip detail after save
-                    navController.navigate("tripDetail/$tripId")
-                },
-                routes = routes,
-                appDao = appDao,
-                scheduler = scheduler,
-                clock = clock,
-            )
-        }
-
-        // tripDetail/{id} — trip detail screen
-        composable(
-            route = "tripDetail/{tripId}",
-            arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
-        ) { backStackEntry ->
-            val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
-            TripDetailScreen(
-                tripId = tripId,
-                onBack = { navController.popBackStack() },
-                onTrack = { navController.navigate("liveTracking/$tripId") },
-                appDao = appDao,
-                clock = clock,
-            )
-        }
-
-        // liveTracking/{tripId} — live train tracking screen
-        composable(
-            route = "liveTracking/{tripId}",
-            arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
-        ) { backStackEntry ->
-            val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
-            var trip by remember { mutableStateOf<com.ticketreminder.data.Trip?>(null) }
-            var route by remember { mutableStateOf<com.ticketreminder.data.Route?>(null) }
-            LaunchedEffect(tripId) {
-                scope.launch(Dispatchers.IO) {
-                    trip = appDao.observeTrip(tripId).first()
-                    trip?.let { t ->
-                        route = appDao.routeById(t.routeId)
-                    }
-                }
-            }
-            val t = trip
-            val r = route
-            if (t != null && r != null) {
-                LiveTrackingScreen(
-                    trainNumber = r.trainNumber,
-                    trainName = r.name,
-                    journeyDate = t.journeyDate.toString(),
-                    onBack = { navController.popBackStack() },
-                    trackingSource = container.trackingSource,
                 )
-            } else {
-                // Loading
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            // ============================================
+            // Bottom Nav Tabs
+            // ============================================
+
+            // home_map — map-centric home screen (start destination)
+            composable("home_map") {
+                // TODO: Phase 2 — HomeMapScreen
+                // For now, fallback to RoutesScreen
+                RoutesScreen(
+                    routes = routes,
+                    onAddRoute = { navController.navigate("routeEditor?routeId=0") },
+                    onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
+                    onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
+                    onDeleteRoute = { routeId ->
+                        scope.launch(Dispatchers.IO) {
+                            appDao.deleteRoute(routeId)
+                        }
+                    },
+                    permissionGate = permissionGate,
+                )
+            }
+
+            // home_list — route list home screen
+            composable("home_list") {
+                // TODO: Phase 2 — HomeListScreen (enhanced RoutesScreen)
+                RoutesScreen(
+                    routes = routes,
+                    onAddRoute = { navController.navigate("routeEditor?routeId=0") },
+                    onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
+                    onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
+                    onDeleteRoute = { routeId ->
+                        scope.launch(Dispatchers.IO) {
+                            appDao.deleteRoute(routeId)
+                        }
+                    },
+                    permissionGate = permissionGate,
+                )
+            }
+
+            // stations — station explorer screen
+            composable("stations") {
+                // TODO: Phase 3 — StationExplorerScreen
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.CircularProgressIndicator()
+                    Text(
+                        text = "Station Explorer — Coming in Phase 3",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-        }
 
-        // settings
-        composable("settings") {
-            SettingsScreen(
-                onBack = { navController.popBackStack() },
-                permissionGate = permissionGate,
-                prefs = prefs,
-                updateCoordinator = container.updateCoordinator,
-            )
-        }
-
-        // onboarding
-        composable("onboarding") {
-            OnboardingScreen(onDone = {
-                prefs.edit().putBoolean("onboarding_done", true).apply()
-                navController.navigate("routes") {
-                    popUpTo("onboarding") { inclusive = true }
-                    launchSingleTop = true
+            // tracking — enhanced live tracking screen
+            composable("tracking") {
+                // TODO: Phase 4 — Enhanced LiveTrackingScreen
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Live Tracking — Coming in Phase 4",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            })
+            }
+
+            // ============================================
+            // Other Routes (no bottom nav)
+            // ============================================
+
+            // routeEditor?routeId={id} — create or edit a route
+            composable(
+                route = "routeEditor?routeId={routeId}",
+                arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
+            ) { backStackEntry ->
+                val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
+                val editingRouteId = if (routeId > 0) routeId else null
+
+                // If editing, load the route
+                var routeToEdit by remember { mutableStateOf<Route?>(null) }
+                LaunchedEffect(routeId) {
+                    if (routeId > 0) {
+                        scope.launch(Dispatchers.IO) {
+                            val route = appDao.routeById(routeId)
+                            routeToEdit = route
+                        }
+                    }
+                }
+
+                RouteEditorScreen(
+                    routeId = editingRouteId,
+                    onSaved = {
+                        // Navigate back after save
+                        navController.popBackStack()
+                    },
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    catalogSource = catalogSource,
+                    appDao = appDao,
+                )
+            }
+
+            // newTrip?routeId={id} — create a new trip for a route
+            composable(
+                route = "newTrip?routeId={routeId}",
+                arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
+            ) { backStackEntry ->
+                val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
+
+                NewTripScreen(
+                    routeId = routeId,
+                    onSaved = { tripId ->
+                        // Navigate to trip detail after save
+                        navController.navigate("tripDetail/$tripId")
+                    },
+                    routes = routes,
+                    appDao = appDao,
+                    scheduler = scheduler,
+                    clock = clock,
+                )
+            }
+
+            // tripDetail/{id} — trip detail screen
+            composable(
+                route = "tripDetail/{tripId}",
+                arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
+            ) { backStackEntry ->
+                val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
+                TripDetailScreen(
+                    tripId = tripId,
+                    onBack = { navController.popBackStack() },
+                    onTrack = { navController.navigate("liveTracking/$tripId") },
+                    appDao = appDao,
+                    clock = clock,
+                )
+            }
+
+            // liveTracking/{tripId} — live train tracking screen (from trip detail)
+            composable(
+                route = "liveTracking/{tripId}",
+                arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
+            ) { backStackEntry ->
+                val tripId = backStackEntry.arguments?.getLong("tripId") ?: 0L
+                var trip by remember { mutableStateOf<com.ticketreminder.data.Trip?>(null) }
+                var route by remember { mutableStateOf<com.ticketreminder.data.Route?>(null) }
+                LaunchedEffect(tripId) {
+                    scope.launch(Dispatchers.IO) {
+                        trip = appDao.observeTrip(tripId).first()
+                        trip?.let { t ->
+                            route = appDao.routeById(t.routeId)
+                        }
+                    }
+                }
+                val t = trip
+                val r = route
+                if (t != null && r != null) {
+                    LiveTrackingScreen(
+                        trainNumber = r.trainNumber,
+                        trainName = r.name,
+                        journeyDate = t.journeyDate.toString(),
+                        onBack = { navController.popBackStack() },
+                        trackingSource = container.trackingSource,
+                    )
+                } else {
+                    // Loading
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                }
+            }
+
+            // settings
+            composable("settings") {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    permissionGate = permissionGate,
+                    prefs = prefs,
+                    updateCoordinator = container.updateCoordinator,
+                )
+            }
+
+            // onboarding
+            composable("onboarding") {
+                OnboardingScreen(onDone = {
+                    prefs.edit().putBoolean("onboarding_done", true).apply()
+                    navController.navigate("home_map") {
+                        popUpTo("onboarding") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                })
+            }
         }
     }
 
