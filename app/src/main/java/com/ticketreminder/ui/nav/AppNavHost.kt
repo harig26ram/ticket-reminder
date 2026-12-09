@@ -50,6 +50,7 @@ import com.ticketreminder.tracking.LiveTrackingSource
 import com.ticketreminder.tracking.NtesTrackingSource
 import com.ticketreminder.tracking.RailRadarTrackingSource
 import com.ticketreminder.ui.routes.RoutesScreen
+import com.ticketreminder.ui.routes.HomeMapScreen
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
@@ -138,9 +139,7 @@ fun AppNavHost(
 
             // home_map — map-centric home screen (start destination)
             composable("home_map") {
-                // TODO: Phase 2 — HomeMapScreen
-                // For now, fallback to RoutesScreen
-                RoutesScreen(
+                HomeMapScreen(
                     routes = routes,
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
