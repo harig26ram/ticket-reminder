@@ -57,6 +57,7 @@ import com.ticketreminder.ui.stations.sampleStations
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
+import com.ticketreminder.ui.tracking.TrackingListScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -198,17 +199,19 @@ fun AppNavHost(
 
             // tracking — enhanced live tracking screen
             composable("tracking") {
-                // TODO: Phase 4 — Enhanced LiveTrackingScreen
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Live Tracking — Coming in Phase 4",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // Observe trips
+                val trips by appDao.observeTrips().collectAsStateWithLifecycle(initialValue = emptyList())
+
+                TrackingListScreen(
+                    routes = routes,
+                    trips = trips,
+                    onTrackTrip = { tripId ->
+                        navController.navigate("liveTracking/$tripId")
+                    },
+                    onAddTrip = {
+                        navController.navigate("newTrip?routeId=0")
+                    },
+                )
             }
 
             // ============================================
