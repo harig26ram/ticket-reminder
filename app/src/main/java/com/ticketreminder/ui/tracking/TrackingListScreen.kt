@@ -17,14 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
+import java.time.LocalDate
 
 /**
- * TrackingListScreen — Shows active trips with tracking options.
+ * TrackingListScreen — Shows quick track input + active trips.
  *
- * This is the bottom nav "Track" tab. Shows:
+ * Bottom nav "Track" tab:
+ * - Quick track by train number + date (no trip required)
  * - List of upcoming/active trips
- * - Quick access to live tracking for each trip
- * - Empty state when no active trips
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,106 +32,156 @@ fun TrackingListScreen(
     routes: List<Route>,
     trips: List<Trip>,
     onTrackTrip: (Long) -> Unit,
+    onTrackTrain: (trainNumber: String, journeyDate: String) -> Unit,
     onAddTrip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Filter active trips (journey date is today or in future)
-    val activeTrips = trips.filter { trip ->
-        trip.journeyDate >= java.time.LocalDate.now()
-    }
+    var trainNumber by remember { mutableStateOf("") }
+    var journeyDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var trainError by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
+    val activeTrips = trips.filter { trip ->
+        trip.journeyDate >= LocalDate.now().minusDays(1)
+    }.sortedBy { it.journeyDate }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        item {
             Text(
                 text = "Track Trains",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Live status from RailRadar (primary) with NTES fallback",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
-            FilledTonalButton(onClick = onAddTrip) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("New Trip")
+        // Quick track card
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Quick track", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+
+                    OutlinedTextField(
+                        value = trainNumber,
+                        onValueChange = {
+                            trainNumber = it.filter { c -> c.isDigit() }.take(6)
+                            trainError = null
+                        },
+                        label = { Text("Train number") },
+                        placeholder = { Text("e.g. 12951") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = trainError != null,
+                        supportingText = {
+                            if (trainError != null) Text(trainError!!) else Text("5-digit train number")
+                        }
+                    )
+
+                    OutlinedTextField(
+                        value = journeyDate,
+                        onValueChange = { journeyDate = it.trim() },
+                        label = { Text("Journey date (YYYY-MM-DD)") },
+                        placeholder = { Text(LocalDate.now().toString()) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Button(
+                        onClick = {
+                            val tn = trainNumber.trim()
+                            val jd = journeyDate.trim()
+                            when {
+                                tn.length < 4 -> trainError = "Enter a valid train number"
+                                runCatching { LocalDate.parse(jd) }.isFailure -> trainError = "Use date format YYYY-MM-DD"
+                                else -> onTrackTrain(tn, jd)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(Icons.Filled.MyLocation, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Track live")
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Your trips",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                TextButton(onClick = onAddTrip) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("New trip")
+                }
+            }
+        }
 
         if (activeTrips.isEmpty()) {
-            // Empty state
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
-                    Icon(
-                        Icons.Filled.Train,
-                        contentDescription = null,
-                        modifier = Modifier.size(72.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No active trips",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Create a trip to start tracking your trains in real-time",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    FilledTonalButton(onClick = onAddTrip) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Create Trip")
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.Filled.Train,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("No active trips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Use quick track above, or create a trip for reminders + tracking.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
         } else {
-            // Trip list
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(activeTrips) { trip ->
-                    val route = routes.find { it.id == trip.routeId }
-                    if (route != null) {
-                        TripTrackingCard(
-                            trip = trip,
-                            route = route,
-                            onTrack = { onTrackTrip(trip.id) },
-                        )
-                    }
-                }
-
-                // Bottom padding for bottom nav
-                item {
-                    Spacer(modifier = Modifier.height(80.dp))
+            items(activeTrips, key = { it.id }) { trip ->
+                val route = routes.find { it.id == trip.routeId }
+                if (route != null) {
+                    TripTrackingCard(
+                        trip = trip,
+                        route = route,
+                        onTrack = { onTrackTrip(trip.id) },
+                    )
                 }
             }
         }
+
+        item { Spacer(modifier = Modifier.height(80.dp)) }
     }
 }
 
-/**
- * Individual trip tracking card.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TripTrackingCard(
@@ -143,21 +193,14 @@ private fun TripTrackingCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Train header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Train icon
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -165,12 +208,11 @@ private fun TripTrackingCard(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             shape = RoundedCornerShape(12.dp),
                         ),
-                        contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(text = "🚂", fontSize = 24.sp)
                 }
 
-                // Train info
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = route.name,
@@ -186,7 +228,6 @@ private fun TripTrackingCard(
                     )
                 }
 
-                // Journey date
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -202,7 +243,6 @@ private fun TripTrackingCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Track button
             FilledTonalButton(
                 onClick = onTrack,
                 modifier = Modifier.fillMaxWidth(),

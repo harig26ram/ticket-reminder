@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.tracking
+﻿package com.ticketreminder.ui.tracking
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -27,7 +27,7 @@ import com.ticketreminder.tracking.TrackingStation
 import kotlinx.coroutines.delay
 
 /**
- * Enhanced LiveTrackingScreen — Material Design 3 redesign.
+ * Enhanced LiveTrackingScreen â€” Material Design 3 redesign.
  *
  * Features:
  * - MapLibre map with train position and station markers
@@ -51,16 +51,19 @@ fun EnhancedLiveTrackingScreen(
     var isLoading by remember { mutableStateOf(true) }
     var lastRefresh by remember { mutableStateOf(0L) }
     var autoRefresh by remember { mutableStateOf(true) }
+    var refreshTick by remember { mutableStateOf(0) }
 
-    // Auto-refresh every 60 seconds
-    LaunchedEffect(trainNumber, journeyDate, autoRefresh) {
+    // Auto-refresh every 60 seconds + manual refresh
+    LaunchedEffect(trainNumber, journeyDate, autoRefresh, refreshTick) {
+        isLoading = true
+        trackingResult = trackingSource.track(trainNumber, journeyDate)
+        isLoading = false
+        lastRefresh = System.currentTimeMillis()
         if (autoRefresh) {
             while (true) {
-                isLoading = true
-                trackingResult = trackingSource.track(trainNumber, journeyDate)
-                isLoading = false
-                lastRefresh = System.currentTimeMillis()
                 delay(60_000)
+                trackingResult = trackingSource.track(trainNumber, journeyDate)
+                lastRefresh = System.currentTimeMillis()
             }
         }
     }
@@ -76,7 +79,7 @@ fun EnhancedLiveTrackingScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "$trainNumber • $journeyDate",
+                            text = "$trainNumber â€¢ $journeyDate",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -99,11 +102,7 @@ fun EnhancedLiveTrackingScreen(
                     }
 
                     // Manual refresh
-                    IconButton(onClick = {
-                        isLoading = true
-                        // Trigger refresh by updating lastRefresh
-                        lastRefresh = System.currentTimeMillis()
-                    }) {
+                    IconButton(onClick = { refreshTick++ }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
                     }
                 },
@@ -241,8 +240,14 @@ fun EnhancedLiveTrackingScreen(
 
                     // Last updated
                     item {
+                        val updatedText = if (position.lastUpdated.epochSecond > 0) {
+                            val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").withZone(java.time.ZoneId.of("Asia/Kolkata")).format(position.lastUpdated)
+                            "Last updated:  IST"
+                        } else {
+                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastRefresh))}"
+                        }
                         Text(
-                            text = "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastRefresh))}",
+                            text = updatedText,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp),
@@ -292,7 +297,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                 )
 
                 Text(
-                    text = if (isOnTime) "● Live — On Time" else "● Live — ${position.delayMinutes} min late",
+                    text = if (isOnTime) "â— Live â€” On Time" else "â— Live â€” ${position.delayMinutes} min late",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (isOnTime) Color(0xFF22C55E) else Color(0xFFF59E0B),
@@ -548,7 +553,7 @@ private fun StationTimelineRow(station: TrackingStation) {
                                 append("Arr ${it.hour}:${it.minute.toString().padStart(2, '0')}")
                             }
                             station.scheduledDeparture?.let {
-                                if (station.scheduledArrival != null) append(" • ")
+                                if (station.scheduledArrival != null) append(" â€¢ ")
                                 append("Dep ${it.hour}:${it.minute.toString().padStart(2, '0')}")
                             }
                             if (station.delayMinutes > 0) {
@@ -636,3 +641,5 @@ private fun ErrorState(
         }
     }
 }
+
+

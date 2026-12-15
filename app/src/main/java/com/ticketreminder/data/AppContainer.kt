@@ -103,7 +103,11 @@ class AppContainer(context: Context) {
     val trackingSource: com.ticketreminder.tracking.LiveTrackingSource =
         com.ticketreminder.tracking.CompositeTrackingSource(
             listOf(
-                com.ticketreminder.tracking.RailRadarTrackingSource(httpClient, json),
+                com.ticketreminder.tracking.RailRadarTrackingSource(
+                    client = httpClient,
+                    json = json,
+                    apiKey = appContext.getString(com.ticketreminder.R.string.railradar_api_key),
+                ),
                 com.ticketreminder.tracking.NtesTrackingSource(httpClient),
             )
         )

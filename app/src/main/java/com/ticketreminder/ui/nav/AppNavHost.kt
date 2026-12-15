@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.nav
+﻿package com.ticketreminder.ui.nav
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,9 +53,9 @@ import com.ticketreminder.ui.routes.RoutesScreen
 import com.ticketreminder.ui.routes.HomeMapScreen
 import com.ticketreminder.ui.stations.StationExplorerScreen
 import com.ticketreminder.ui.stations.Station3DView
-import com.ticketreminder.ui.stations.sampleStations
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.update.UpdateDialog
+import com.ticketreminder.ui.tracking.EnhancedLiveTrackingScreen
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
 import com.ticketreminder.ui.tracking.TrackingListScreen
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * AppNavHost — Navigation host with all routes registered:
+ * AppNavHost â€” Navigation host with all routes registered:
  *
  * Bottom nav tabs:
  * - home_map (start destination after onboarding)
@@ -80,7 +80,7 @@ import kotlinx.coroutines.launch
  * - onboarding
  *
  * Predictive back: uses NavHost defaults (no opt-out).
- * First launch → onboarding (via prefs "onboarding_done" flag); after done → home_map.
+ * First launch â†’ onboarding (via prefs "onboarding_done" flag); after done â†’ home_map.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +141,7 @@ fun AppNavHost(
             // Bottom Nav Tabs
             // ============================================
 
-            // home_map — map-centric home screen (start destination)
+            // home_map â€” map-centric home screen (start destination)
             composable("home_map") {
                 HomeMapScreen(
                     routes = routes,
@@ -157,9 +157,9 @@ fun AppNavHost(
                 )
             }
 
-            // home_list — route list home screen
+            // home_list â€” route list home screen
             composable("home_list") {
-                // TODO: Phase 2 — HomeListScreen (enhanced RoutesScreen)
+                // TODO: Phase 2 â€” HomeListScreen (enhanced RoutesScreen)
                 RoutesScreen(
                     routes = routes,
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
@@ -174,30 +174,40 @@ fun AppNavHost(
                 )
             }
 
-            // stations — station explorer screen
+            // stations - station explorer screen
             composable("stations") {
                 StationExplorerScreen(
+                    catalogDao = container.database.catalogDao(),
                     onStationClick = { station ->
-                        // Navigate to 3D view
                         navController.navigate("station3d/${station.code}")
                     },
                     onBack = { navController.popBackStack() },
                 )
             }
 
-            // station3d/{code} — 3D station view
+            // station3d/{code} - 3D station view
             composable("station3d/{code}") { backStackEntry ->
-                val code = backStackEntry.arguments?.getString("code") ?: ""
-                val station = sampleStations.find { it.code == code }
-                    ?: sampleStations.first()
-
-                Station3DView(
-                    station = station,
-                    onBack = { navController.popBackStack() },
-                )
+                val code = backStackEntry.arguments?.getString("code").orEmpty()
+                var station by remember { mutableStateOf<com.ticketreminder.data.StationSummary?>(null) }
+                LaunchedEffect(code) {
+                    station = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        container.database.catalogDao().stationByCode(code)
+                    } ?: com.ticketreminder.data.StationSummary(code = code, name = code, zone = "")
+                }
+                val s = station
+                if (s == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                } else {
+                    Station3DView(
+                        station = s,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
 
-            // tracking — enhanced live tracking screen
+            // tracking â€” enhanced live tracking screen
             composable("tracking") {
                 // Observe trips
                 val trips by appDao.observeTrips().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -207,6 +217,9 @@ fun AppNavHost(
                     trips = trips,
                     onTrackTrip = { tripId ->
                         navController.navigate("liveTracking/$tripId")
+                    },
+                    onTrackTrain = { trainNumber, journeyDate ->
+                        navController.navigate("liveTrackingTrain?trainNumber=$trainNumber&journeyDate=$journeyDate&trainName=Train%20$trainNumber")
                     },
                     onAddTrip = {
                         navController.navigate("newTrip?routeId=0")
@@ -218,7 +231,7 @@ fun AppNavHost(
             // Other Routes (no bottom nav)
             // ============================================
 
-            // routeEditor?routeId={id} — create or edit a route
+            // routeEditor?routeId={id} â€” create or edit a route
             composable(
                 route = "routeEditor?routeId={routeId}",
                 arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
@@ -251,7 +264,7 @@ fun AppNavHost(
                 )
             }
 
-            // newTrip?routeId={id} — create a new trip for a route
+            // newTrip?routeId={id} â€” create a new trip for a route
             composable(
                 route = "newTrip?routeId={routeId}",
                 arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
@@ -271,7 +284,7 @@ fun AppNavHost(
                 )
             }
 
-            // tripDetail/{id} — trip detail screen
+            // tripDetail/{id} â€” trip detail screen
             composable(
                 route = "tripDetail/{tripId}",
                 arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
@@ -286,7 +299,7 @@ fun AppNavHost(
                 )
             }
 
-            // liveTracking/{tripId} — live train tracking screen (from trip detail)
+            // liveTracking/{tripId} â€” live train tracking screen (from trip detail)
             composable(
                 route = "liveTracking/{tripId}",
                 arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
@@ -305,7 +318,7 @@ fun AppNavHost(
                 val t = trip
                 val r = route
                 if (t != null && r != null) {
-                    LiveTrackingScreen(
+                    EnhancedLiveTrackingScreen(
                         trainNumber = r.trainNumber,
                         trainName = r.name,
                         journeyDate = t.journeyDate.toString(),
@@ -320,6 +333,34 @@ fun AppNavHost(
                     ) {
                         androidx.compose.material3.CircularProgressIndicator()
                     }
+                }
+            }
+
+            // liveTrackingTrain â€” direct tracking by train number/date (no trip required)
+            composable(
+                route = "liveTrackingTrain?trainNumber={trainNumber}&journeyDate={journeyDate}&trainName={trainName}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("trainNumber") { type = NavType.StringType; defaultValue = "" },
+                    androidx.navigation.navArgument("journeyDate") { type = NavType.StringType; defaultValue = "" },
+                    androidx.navigation.navArgument("trainName") { type = NavType.StringType; defaultValue = "Train" },
+                ),
+            ) { backStackEntry ->
+                val trainNumber = backStackEntry.arguments?.getString("trainNumber").orEmpty()
+                val journeyDate = backStackEntry.arguments?.getString("journeyDate").orEmpty()
+                val trainName = backStackEntry.arguments?.getString("trainName").orEmpty().ifBlank { "Train $trainNumber" }
+
+                if (trainNumber.isBlank() || journeyDate.isBlank()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Missing train number or date")
+                    }
+                } else {
+                    EnhancedLiveTrackingScreen(
+                        trainNumber = trainNumber,
+                        trainName = trainName,
+                        journeyDate = journeyDate,
+                        onBack = { navController.popBackStack() },
+                        trackingSource = container.trackingSource,
+                    )
                 }
             }
 
@@ -346,7 +387,7 @@ fun AppNavHost(
         }
     }
 
-    // Update dialog overlay — observes coordinator state
+    // Update dialog overlay â€” observes coordinator state
     val updateState by container.updateCoordinator.state.collectAsStateWithLifecycle()
     if (updateState.showDialog) {
         UpdateDialog(
@@ -394,3 +435,4 @@ private fun PlaceholderScreen(title: String, icon: androidx.compose.ui.graphics.
         }
     }
 }
+

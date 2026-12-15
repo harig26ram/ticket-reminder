@@ -28,6 +28,27 @@ interface CatalogDao {
     @Query("SELECT * FROM station_summary WHERE UPPER(code) = UPPER(:code) LIMIT 1")
     suspend fun stationByCode(code: String): StationSummary?
 
+    /**
+     * Search stations by code prefix or name substring.
+     */
+    @Query(
+        """
+        SELECT * FROM station_summary
+        WHERE code LIKE :q || '%' ESCAPE '\'
+           OR name LIKE '%' || :q || '%' ESCAPE '\'
+        ORDER BY 
+            CASE WHEN UPPER(code) = UPPER(:q) THEN 0
+                 WHEN code LIKE :q || '%' ESCAPE '\' THEN 1
+                 ELSE 2 END,
+            name
+        LIMIT :limit
+        """
+    )
+    suspend fun searchStations(q: String, limit: Int = 50): List<StationSummary>
+
+    @Query("SELECT * FROM station_summary ORDER BY name LIMIT :limit")
+    suspend fun listStations(limit: Int = 100): List<StationSummary>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrains(trains: List<TrainSummary>)
 
