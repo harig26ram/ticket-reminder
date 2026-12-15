@@ -1,4 +1,4 @@
-package com.ticketreminder.tracking
+﻿package com.ticketreminder.tracking
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -158,7 +158,7 @@ class RailRadarTrackingSource(
             progressPercent = progress,
         )
 
-        return TrackingResult.Success(position, stations)
+        return TrackingResult.Success(position, stations, sourceName = sourceName)
     }
 
     private fun parseStation(obj: JsonObject, journeyDate: String): TrackingStation {
@@ -266,3 +266,4 @@ class RailRadarTrackingSource(
         private val IST: ZoneId = ZoneId.of("Asia/Kolkata")
     }
 }
+

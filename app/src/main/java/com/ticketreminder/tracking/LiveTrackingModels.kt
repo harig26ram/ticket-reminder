@@ -47,7 +47,11 @@ enum class StationStatus {
 /** Live tracking result from a data source. */
 sealed class TrackingResult {
     object Loading : TrackingResult()
-    data class Success(val position: LiveTrainPosition, val stations: List<TrackingStation>) : TrackingResult()
+    data class Success(
+        val position: LiveTrainPosition,
+        val stations: List<TrackingStation>,
+        val sourceName: String = "Unknown",
+    ) : TrackingResult()
     data class Error(val message: String, val cause: Throwable? = null) : TrackingResult()
     object NoData : TrackingResult()
 }

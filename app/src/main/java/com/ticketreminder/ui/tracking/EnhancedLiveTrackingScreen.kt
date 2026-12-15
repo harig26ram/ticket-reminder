@@ -241,10 +241,12 @@ fun EnhancedLiveTrackingScreen(
                     // Last updated
                     item {
                         val updatedText = if (position.lastUpdated.epochSecond > 0) {
-                            val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").withZone(java.time.ZoneId.of("Asia/Kolkata")).format(position.lastUpdated)
-                            "Last updated:  IST"
+                            val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
+                                .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+                                .format(position.lastUpdated)
+                            "Last updated: $t IST • Source: ${success.sourceName}"
                         } else {
-                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastRefresh))}"
+                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastRefresh))} • Source: ${success.sourceName}"
                         }
                         Text(
                             text = updatedText,

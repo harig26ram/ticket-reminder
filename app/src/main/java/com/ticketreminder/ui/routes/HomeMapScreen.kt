@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.routes
+﻿package com.ticketreminder.ui.routes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,7 +36,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonArray
 
 /**
- * HomeMapScreen — Map-centric home screen (FlightRadar24-style).
+ * HomeMapScreen â€” Map-centric home screen (FlightRadar24-style).
  *
  * Shows a full-screen map with:
  * - User's active routes as colored lines
@@ -52,6 +53,7 @@ fun HomeMapScreen(
     onAddRoute: () -> Unit,
     onEditRoute: (Long) -> Unit,
     onNewTrip: (Long) -> Unit,
+    onTrackRoute: (Route) -> Unit = {},
     onDeleteRoute: (Long) -> Unit,
     permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
@@ -101,6 +103,7 @@ fun HomeMapScreen(
                 routes = routes,
                 onEditRoute = onEditRoute,
                 onNewTrip = onNewTrip,
+                onTrackRoute = onTrackRoute,
                 onDeleteRoute = onDeleteRoute,
                 permissionGate = permissionGate,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -150,7 +153,7 @@ private fun HomeMap(
  */
 private fun addRouteLines(map: MapLibreMap, style: Style, routes: List<Route>) {
     // For each route, create a LineString source and layer
-    // This is a simplified version — in production, we'd use actual station coordinates
+    // This is a simplified version â€” in production, we'd use actual station coordinates
     routes.forEachIndexed { index, route ->
         val sourceId = "route-$index"
 
@@ -166,7 +169,7 @@ private fun addRouteLines(map: MapLibreMap, style: Style, routes: List<Route>) {
             add("geometry", JsonObject().apply {
                 addProperty("type", "LineString")
                 add("coordinates", JsonArray().apply {
-                    // Placeholder coordinates — replace with actual station coords
+                    // Placeholder coordinates â€” replace with actual station coords
                     add(JsonArray().apply { add(77.2090); add(28.6139) })
                     add(JsonArray().apply { add(72.8333); add(18.9667) })
                 })
@@ -192,7 +195,7 @@ private fun addRouteLines(map: MapLibreMap, style: Style, routes: List<Route>) {
  * Add station markers to the map.
  */
 private fun addStationMarkers(map: MapLibreMap, style: Style, routes: List<Route>) {
-    // Placeholder — in production, add station markers using SymbolLayer
+    // Placeholder â€” in production, add station markers using SymbolLayer
     // with actual station coordinates from the route data
 }
 
@@ -213,7 +216,7 @@ private fun fitToRoutes(map: MapLibreMap, routes: List<Route>) {
         return
     }
 
-    // Fit to India bounds (placeholder — use actual route bounds)
+    // Fit to India bounds (placeholder â€” use actual route bounds)
     val bounds = LatLngBounds.Builder()
         .include(LatLng(8.0, 68.0))   // South-West India
         .include(LatLng(37.0, 97.0))  // North-East India
@@ -279,7 +282,7 @@ private fun MapControls(
         // Zoom out
         MapControlButton(
             onClick = { /* TODO: zoom out */ },
-            content = { Text("−", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
+            content = { Text("âˆ’", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
         )
 
         // 3D toggle
@@ -322,6 +325,7 @@ private fun BottomSheet(
     routes: List<Route>,
     onEditRoute: (Long) -> Unit,
     onNewTrip: (Long) -> Unit,
+    onTrackRoute: (Route) -> Unit,
     onDeleteRoute: (Long) -> Unit,
     permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
@@ -389,6 +393,7 @@ private fun BottomSheet(
                         route = route,
                         onEdit = { onEditRoute(route.id) },
                         onNewTrip = { onNewTrip(route.id) },
+                        onTrack = { onTrackRoute(route) },
                         onDelete = { onDeleteRoute(route.id) },
                         permissionGate = permissionGate,
                     )
@@ -408,6 +413,7 @@ private fun RouteCard(
     route: Route,
     onEdit: () -> Unit,
     onNewTrip: () -> Unit,
+    onTrack: () -> Unit,
     onDelete: () -> Unit,
     permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
@@ -442,7 +448,7 @@ private fun RouteCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "🚂",
+                    text = "ðŸš‚",
                     fontSize = 20.sp,
                 )
             }
@@ -466,12 +472,12 @@ private fun RouteCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "·",
+                        text = "Â·",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "${route.fromStationCode} → ${route.toStationCode}",
+                        text = "${route.fromStationCode} â†’ ${route.toStationCode}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -480,18 +486,8 @@ private fun RouteCard(
                 }
             }
 
-            // Status badge (placeholder — use actual trip status)
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-            ) {
-                Text(
-                    text = "Active",
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    fontWeight = FontWeight.Bold,
-                )
+            FilledTonalIconButton(onClick = onTrack) {
+                Icon(Icons.Filled.Place, contentDescription = "Track")
             }
         }
     }
@@ -512,7 +508,7 @@ private fun EmptyRoutesState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "🚂",
+            text = "ðŸš‚",
             fontSize = 48.sp,
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -535,3 +531,6 @@ private fun EmptyRoutesState(
         }
     }
 }
+
+
+

@@ -1,4 +1,4 @@
-package com.ticketreminder.tracking
+﻿package com.ticketreminder.tracking
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -154,7 +154,7 @@ class NtesTrackingSource(
         val progress = if (stations.isNotEmpty()) passedCount.toFloat() / stations.size else 0f
         val positionWithProgress = position.copy(progressPercent = progress)
 
-        return TrackingResult.Success(positionWithProgress, stations)
+        return TrackingResult.Success(positionWithProgress, stations, sourceName = sourceName)
     }
 
     private fun parseNtesHtml(trainNumber: String, html: String): TrackingResult {
@@ -227,6 +227,6 @@ class NtesTrackingSource(
             progressPercent = 0f,
         )
 
-        return TrackingResult.Success(position, updatedStations)
+        return TrackingResult.Success(position, updatedStations, sourceName = sourceName)
     }
 }

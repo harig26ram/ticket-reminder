@@ -148,6 +148,9 @@ fun AppNavHost(
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
+                    onTrackRoute = { route ->
+                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${java.time.LocalDate.now()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                    },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
                             appDao.deleteRoute(routeId)
@@ -207,18 +210,24 @@ fun AppNavHost(
                 }
             }
 
-            // tracking â€” enhanced live tracking screen
+            // tracking - enhanced live tracking screen
             composable("tracking") {
                 // Observe trips
                 val trips by appDao.observeTrips().collectAsStateWithLifecycle(initialValue = emptyList())
+                val recentTrains = remember {
+                    prefs.getString("recent_tracked_trains", "")?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList()
+                }
 
                 TrackingListScreen(
                     routes = routes,
                     trips = trips,
+                    recentTrains = recentTrains,
                     onTrackTrip = { tripId ->
                         navController.navigate("liveTracking/$tripId")
                     },
                     onTrackTrain = { trainNumber, journeyDate ->
+                        val updated = (listOf(trainNumber) + recentTrains.filterNot { it == trainNumber }).take(6)
+                        prefs.edit().putString("recent_tracked_trains", updated.joinToString(",")).apply()
                         navController.navigate("liveTrackingTrain?trainNumber=$trainNumber&journeyDate=$journeyDate&trainName=Train%20$trainNumber")
                     },
                     onAddTrip = {

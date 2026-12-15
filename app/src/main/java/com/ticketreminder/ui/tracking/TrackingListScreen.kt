@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.tracking
+﻿package com.ticketreminder.ui.tracking
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,7 +20,7 @@ import com.ticketreminder.data.Trip
 import java.time.LocalDate
 
 /**
- * TrackingListScreen — Shows quick track input + active trips.
+ * TrackingListScreen â€” Shows quick track input + active trips.
  *
  * Bottom nav "Track" tab:
  * - Quick track by train number + date (no trip required)
@@ -31,6 +31,7 @@ import java.time.LocalDate
 fun TrackingListScreen(
     routes: List<Route>,
     trips: List<Trip>,
+    recentTrains: List<String> = emptyList(),
     onTrackTrip: (Long) -> Unit,
     onTrackTrain: (trainNumber: String, journeyDate: String) -> Unit,
     onAddTrip: () -> Unit,
@@ -111,9 +112,21 @@ fun TrackingListScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Icon(Icons.Filled.MyLocation, contentDescription = null)
+                        Icon(Icons.Filled.Place, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Track live")
+                    }
+
+                    if (recentTrains.isNotEmpty()) {
+                        Text("Recent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            recentTrains.take(4).forEach { t ->
+                                AssistChip(
+                                    onClick = { trainNumber = t },
+                                    label = { Text(t) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -210,7 +223,7 @@ private fun TripTrackingCard(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = "🚂", fontSize = 24.sp)
+                    Text(text = "ðŸš‚", fontSize = 24.sp)
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -222,7 +235,7 @@ private fun TripTrackingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${route.trainNumber} • ${route.fromStationCode} → ${route.toStationCode}",
+                        text = "${route.trainNumber} â€¢ ${route.fromStationCode} â†’ ${route.toStationCode}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -255,3 +268,5 @@ private fun TripTrackingCard(
         }
     }
 }
+
+

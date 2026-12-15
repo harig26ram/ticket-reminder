@@ -92,11 +92,13 @@ class AppContainer(context: Context) {
     /** Primary schedule source: erail.in (HTML/JSON-ish two-step flow). */
     private val erailSource: TrainDataSource = ErailScheduleSource(httpClient, json)
 
+    private val railRadarApiKey: String = com.ticketreminder.BuildConfig.RAILRADAR_API_KEY
+
     /** Fallback schedule source: RailRadar REST API (requires API key). */
     private val railRadarSource: TrainDataSource = RailRadarFallbackSource(
         client = httpClient,
         json = json,
-        apiKey = appContext.getString(com.ticketreminder.R.string.railradar_api_key),
+        apiKey = railRadarApiKey,
     )
 
     /** Live tracking source: RailRadar first, on failure fall back to NTES. */
@@ -106,7 +108,7 @@ class AppContainer(context: Context) {
                 com.ticketreminder.tracking.RailRadarTrackingSource(
                     client = httpClient,
                     json = json,
-                    apiKey = appContext.getString(com.ticketreminder.R.string.railradar_api_key),
+                    apiKey = railRadarApiKey,
                 ),
                 com.ticketreminder.tracking.NtesTrackingSource(httpClient),
             )

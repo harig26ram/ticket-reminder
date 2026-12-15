@@ -23,6 +23,17 @@ android {
     }
     val keystorePresent = keystoreProperties.getProperty("storeFile") != null
 
+    val localProps = Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val railRadarApiKey = (
+        localProps.getProperty("RAILRADAR_API_KEY")
+            ?: providers.gradleProperty("RAILRADAR_API_KEY").orNull
+            ?: System.getenv("RAILRADAR_API_KEY")
+            ?: ""
+        ).trim()
+
     defaultConfig {
         applicationId = "com.ticketreminder"
         minSdk = 26
@@ -30,6 +41,7 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
+        buildConfigField("String", "RAILRADAR_API_KEY", "\"${railRadarApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     signingConfigs {
