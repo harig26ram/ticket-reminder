@@ -52,6 +52,7 @@ fun RoutesScreen(
     onAddRoute: () -> Unit,
     onEditRoute: (Long) -> Unit,
     onNewTrip: (Long) -> Unit,
+    onTrackRoute: (Route) -> Unit = {},
     onDeleteRoute: (Long) -> Unit,
     modifier: Modifier = Modifier,
     exactAlarmGranted: Boolean = true,
@@ -160,6 +161,7 @@ fun RoutesScreen(
                                 onClick = { onEditRoute(route.id) },
                                 onEdit = { onEditRoute(route.id) },
                                 onNewTrip = { onNewTrip(route.id) },
+                                onTrack = { onTrackRoute(route) },
                                 onDelete = { onDeleteRoute(route.id) },
                             )
                         }

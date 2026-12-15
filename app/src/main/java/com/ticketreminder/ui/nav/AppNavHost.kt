@@ -168,6 +168,9 @@ fun AppNavHost(
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
+                    onTrackRoute = { route ->
+                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${java.time.LocalDate.now()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                    },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
                             appDao.deleteRoute(routeId)
@@ -444,4 +447,5 @@ private fun PlaceholderScreen(title: String, icon: androidx.compose.ui.graphics.
         }
     }
 }
+
 

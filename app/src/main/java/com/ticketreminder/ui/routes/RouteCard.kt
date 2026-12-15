@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.routes
+﻿package com.ticketreminder.ui.routes
 
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,10 +62,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * RouteCard — displays a single route with:
+ * RouteCard â€” displays a single route with:
  * - Train number chip
  * - Route name
- * - FROM → TO station codes
+ * - FROM â†’ TO station codes
  * - Travel class badge
  * - Tatkal badge (if enabled)
  * - Staggered entrance animation
@@ -77,6 +78,7 @@ fun RouteCard(
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onNewTrip: () -> Unit,
+    onTrack: () -> Unit = {},
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +87,7 @@ fun RouteCard(
     
     // Time formatter for display
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-    val timeRange = "${route.departureTime.format(timeFormatter)} – ${route.arrivalTime.format(timeFormatter)}"
+    val timeRange = "${route.departureTime.format(timeFormatter)} â€“ ${route.arrivalTime.format(timeFormatter)}"
 
     // Swipe-to-dismiss state
     val swipeOffsetX = remember { mutableStateOf(0f) }
@@ -169,7 +171,7 @@ fun RouteCard(
                 )
             }
 
-            // Foreground card with swipe gesture — Clean Transit style
+            // Foreground card with swipe gesture â€” Clean Transit style
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,7 +237,7 @@ fun RouteCard(
                         )
                     }
 
-                    // FROM → TO with time range
+                    // FROM â†’ TO with time range
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -313,7 +315,16 @@ fun RouteCard(
                             }
                         }
 
-                        // Delete button fallback (moved to end with spacing)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "Track",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clickable { onTrack() }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete route",
