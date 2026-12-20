@@ -5,17 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.ui.nav.AppNavHost
 import com.ticketreminder.ui.theme.AppTheme
-import kotlinx.coroutines.launch
+import com.ticketreminder.ui.theme.ThemeMode
 
 /**
  * MainActivity — sole Activity host.
@@ -30,7 +24,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppTheme {
+            val themeModeName by container.themeMode.collectAsStateWithLifecycle()
+            val themeMode = runCatching { ThemeMode.valueOf(themeModeName) }.getOrDefault(ThemeMode.SYSTEM)
+            AppTheme(themeMode = themeMode) {
                 AppNavHost(container = container)
             }
         }

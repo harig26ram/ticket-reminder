@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.ChartRuleVersion
@@ -104,6 +107,7 @@ class SettingsScreenTest {
         }
 
         // Verify exact alarm section renders with granted state
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Exact Alarms Permission"))
         composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
         composeRule.onNodeWithText("Granted — reminders will fire at the exact scheduled time").assertIsDisplayed()
         composeRule.onNodeWithText("Permission is granted. No action needed.").assertIsDisplayed()
@@ -128,6 +132,7 @@ class SettingsScreenTest {
         }
 
         // Verify exact alarm section renders with not granted state
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Exact Alarms Permission"))
         composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
         composeRule.onNodeWithText(
             "Not granted — reminders may be delayed by the system. Tap to open settings and grant permission.",
@@ -149,6 +154,7 @@ class SettingsScreenTest {
         }
 
         // Verify notification settings row
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Notification Settings"))
         composeRule.onNodeWithText("Notification Settings").assertIsDisplayed()
         composeRule.onNodeWithText("Manage notification channels for booking alerts").assertIsDisplayed()
     }

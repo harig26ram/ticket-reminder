@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -66,6 +68,15 @@ class AppContainer(context: Context) {
 
     /** SharedPreferences for lightweight persistence (onboarding flag, chart rule, etc.). */
     val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(appContext)
+
+    val themeMode: MutableStateFlow<String> = MutableStateFlow(
+        prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM",
+    )
+
+    fun setThemeMode(mode: String) {
+        prefs.edit().putString("theme_mode", mode).apply()
+        themeMode.value = mode
+    }
 
     /** OkHttpClient singleton: HTTPS only, 10s connect/read timeouts. */
     val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -123,14 +134,14 @@ class AppContainer(context: Context) {
 
     /** Composite: erail first, on failure fall back to RailRadar. */
     val scheduleSource: TrainDataSource = object : TrainDataSource {
-        override suspend fun searchTrains(query: String) =
-            erailSource.searchTrains(query).onFailure { railRadarSource.searchTrains(query) }
+        override suspend fun searchTrains(query: String): Result<List<com.ticketreminder.data.TrainSummary>> =
+            erailSource.searchTrains(query).recoverCatching { railRadarSource.searchTrains(query).getOrThrow() }
 
-        override suspend fun getSchedule(trainNumber: String) =
-            erailSource.getSchedule(trainNumber).onFailure { railRadarSource.getSchedule(trainNumber) }
+        override suspend fun getSchedule(trainNumber: String): Result<com.ticketreminder.data.TrainSchedule> =
+            erailSource.getSchedule(trainNumber).recoverCatching { railRadarSource.getSchedule(trainNumber).getOrThrow() }
 
-        override suspend fun getStation(code: String) =
-            erailSource.getStation(code).onFailure { railRadarSource.getStation(code) }
+        override suspend fun getStation(code: String): Result<com.ticketreminder.data.StationSummary> =
+            erailSource.getStation(code).recoverCatching { railRadarSource.getStation(code).getOrThrow() }
     }
 
     init {

@@ -162,11 +162,16 @@ private val NeonDarkScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFB4AB),
 )
 
+enum class ThemeMode(val id: String, val displayName: String) {
+    SYSTEM("SYSTEM", "System default"),
+    LIGHT("LIGHT", "Light"),
+    DARK("DARK", "Dark"),
+}
+
 // Get color scheme for theme option
 @Composable
-fun getThemeScheme(themeOption: ThemeOption): androidx.compose.material3.ColorScheme {
+fun getThemeScheme(themeOption: ThemeOption, darkTheme: Boolean): androidx.compose.material3.ColorScheme {
     val context = LocalContext.current
-    val darkTheme = isSystemInDarkTheme()
 
     return when (themeOption) {
         ThemeOption.MIDNIGHT -> {
@@ -186,9 +191,25 @@ fun getThemeScheme(themeOption: ThemeOption): androidx.compose.material3.ColorSc
 @Composable
 fun AppTheme(
     themeOption: ThemeOption = ThemeOption.MIDNIGHT,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = getThemeScheme(themeOption)
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val colorScheme = when (themeMode) {
+        ThemeMode.LIGHT -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicLightColorScheme(LocalContext.current)
+            else ArcticLightScheme
+        }
+        ThemeMode.DARK -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(LocalContext.current)
+            else MidnightDarkScheme
+        }
+        ThemeMode.SYSTEM -> getThemeScheme(themeOption, darkTheme)
+    }
 
     CompositionLocalProvider(LocalThemeOption provides themeOption) {
         MaterialTheme(
@@ -201,5 +222,5 @@ fun AppTheme(
 // Legacy composable for backward compatibility
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    AppTheme(themeOption = ThemeOption.MIDNIGHT, content = content)
+    AppTheme(themeOption = ThemeOption.MIDNIGHT, themeMode = ThemeMode.SYSTEM, content = content)
 }

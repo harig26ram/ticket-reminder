@@ -328,10 +328,14 @@ fun HomeMapScreen(
         }
 
         // --- Map controls (right) ---
+        val controlsBottom by animateDpAsState(
+            targetValue = if (sheetExpanded) 430.dp else 188.dp,
+            label = "controls-bottom",
+        )
         Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = controlsBottom),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MapControlButton(

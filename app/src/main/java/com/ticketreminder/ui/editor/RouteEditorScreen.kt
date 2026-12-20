@@ -43,14 +43,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -664,39 +666,85 @@ fun RouteEditorScreen(
             )
 
             // --- Travel Class ---
+            var classExpanded by remember { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Text(
+                    text = "Travel class",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                ExposedDropdownMenuBox(
+                    expanded = classExpanded,
+                    onExpandedChange = { classExpanded = !classExpanded },
                 ) {
-                    Text(
-                        text = "Travel class",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                    OutlinedTextField(
+                        value = selectedClass?.let { "${it.code} - ${it.displayName}" } ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Select class") },
+                        placeholder = { Text("Choose travel class") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classExpanded) },
+                        isError = showErrors && selectedClass == null,
+                        supportingText = {
+                            Text(
+                                selectedClass?.let {
+                                    if (it.isAc) "AC class - Tatkal opens 10:00 AM" else "Non-AC class - Tatkal opens 11:00 AM"
+                                } ?: "Required for Tatkal timing",
+                            )
+                        },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
                     )
-                    if (showErrors && selectedClass == null) {
-                        Text(
-                            text = "Choose a class",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    ExposedDropdownMenu(
+                        expanded = classExpanded,
+                        onDismissRequest = { classExpanded = false },
+                    ) {
+                        TravelClass.entries.forEach { cls ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("${cls.code} - ${cls.displayName}")
+                                        Text(
+                                            if (cls.isAc) "AC" else "Non-AC",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    selectedClass = cls
+                                    classExpanded = false
+                                },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                            )
+                        }
                     }
                 }
+                if (showErrors && selectedClass == null) {
+                    Text(
+                        text = "Choose a class",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
 
-                TravelClassGroup(
-                    label = "AC classes · Tatkal opens 10:00 AM",
-                    classes = TravelClass.values().filter { it.isAc },
-                    selectedClass = selectedClass,
-                    onSelect = { selectedClass = it },
-                )
-                Spacer(Modifier.height(4.dp))
-                TravelClassGroup(
-                    label = "Non-AC classes · Tatkal opens 11:00 AM",
-                    classes = TravelClass.values().filterNot { it.isAc },
-                    selectedClass = selectedClass,
-                    onSelect = { selectedClass = it },
-                )
+            // --- Booking reminders ---
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("General booking reminder", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Always on: reminder 60 days before journey (IRCTC opens 8:00 AM IST).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             // --- Tatkal Toggle (full-width card, never clips off-screen) ---
@@ -995,82 +1043,6 @@ private fun TimetableEndpoint(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun TravelClassGroup(
-    label: String,
-    classes: List<TravelClass>,
-    selectedClass: TravelClass?,
-    onSelect: (TravelClass) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        classes.forEach { cls ->
-            val isSelected = selectedClass == cls
-            val badgeColor = travelClassBadgeColor(cls)
-            val badgeTextColor = if (cls == TravelClass.CHAIR_CAR) Color(0xFF1F1300) else Color.White
-
-            Surface(
-                onClick = { onSelect(cls) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSelected) badgeColor.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) badgeColor else MaterialTheme.colorScheme.outlineVariant,
-                ),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 42.dp, height = 34.dp)
-                            .background(badgeColor, RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = cls.code,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeTextColor,
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = cls.displayName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (cls.isAc) "AC class" else "Non-AC class",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    RadioButton(
-                        selected = isSelected,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = badgeColor,
-                        ),
-                    )
-                }
-            }
-        }
     }
 }
 

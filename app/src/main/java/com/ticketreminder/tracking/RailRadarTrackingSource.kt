@@ -151,8 +151,8 @@ class RailRadarTrackingSource(
         val locLat = currentLocation?.double("lat") ?: currentLocation?.double("latitude")
         val locLng = currentLocation?.double("lng") ?: currentLocation?.double("longitude")
         val hasLocCoords = locLat != null && locLng != null && hasValidCoordinate(locLat, locLng)
-        val currentLat = if (hasLocCoords) locLat!! else resolvedCurrent?.lat ?: 0.0
-        val currentLng = if (hasLocCoords) locLng!! else resolvedCurrent?.lng ?: 0.0
+        val currentLat = if (hasLocCoords) locLat else resolvedCurrent?.lat ?: 0.0
+        val currentLng = if (hasLocCoords) locLng else resolvedCurrent?.lng ?: 0.0
 
         val delayMinutes = data["delayMinutes"]?.jsonPrimitive?.intOrNull
             ?: currentLocation?.int("delayMinutes")
@@ -208,6 +208,8 @@ class RailRadarTrackingSource(
             else -> StationStatus.UPCOMING
         }
 
+        val isHalt = obj.bool("isHalt") ?: obj.bool("halt") ?: true
+
         val delayMinutes = obj.int("delayDeparture")
             ?: obj.int("delayArrival")
             ?: obj.int("delay")
@@ -229,6 +231,7 @@ class RailRadarTrackingSource(
             actualDeparture = actualDeparture,
             delayMinutes = delayMinutes,
             status = status,
+            isHalt = isHalt,
         )
     }
 
@@ -303,6 +306,9 @@ class RailRadarTrackingSource(
 
     private fun JsonObject.double(key: String): Double? =
         this[key]?.jsonPrimitive?.doubleOrNull
+
+    private fun JsonObject.bool(key: String): Boolean? =
+        this[key]?.jsonPrimitive?.booleanOrNull
 
     companion object {
         private val IST: ZoneId = ZoneId.of("Asia/Kolkata")

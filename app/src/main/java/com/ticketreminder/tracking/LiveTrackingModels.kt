@@ -35,6 +35,7 @@ data class TrackingStation(
     val actualDeparture: ZonedDateTime?,
     val delayMinutes: Int,
     val status: StationStatus,
+    val isHalt: Boolean = true,
 )
 
 enum class StationStatus {

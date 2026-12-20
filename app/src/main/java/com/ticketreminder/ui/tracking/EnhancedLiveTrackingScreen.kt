@@ -846,30 +846,54 @@ private fun StationTimelineRow(
             ) {
                 // Station info
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${station.name} (${station.code})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (station.status == StationStatus.CURRENT) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "${station.name} (${station.code})",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (station.status == StationStatus.CURRENT) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (!station.isHalt) {
+                            Text(
+                                text = "Pass-through",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    val arr = station.actualArrival ?: station.scheduledArrival
+                    val dep = station.actualDeparture ?: station.scheduledDeparture
+                    val hasActual = station.actualArrival != null || station.actualDeparture != null
 
                     Text(
                         text = buildString {
-                            station.scheduledArrival?.let {
-                                append("Arr ${it.hour}:${it.minute.toString().padStart(2, '0')}")
+                            if (!station.isHalt && arr == null && dep == null) {
+                                append("No scheduled stop")
+                            } else {
+                                arr?.let { append("Arr ${"%02d:%02d".format(it.hour, it.minute)}") }
+                                dep?.let {
+                                    if (arr != null) append("  •  ")
+                                    append("Dep ${"%02d:%02d".format(it.hour, it.minute)}")
+                                }
+                                if (arr == null && dep == null) append("Timing not available")
+                                if (hasActual) append(" (actual)")
                             }
-                            station.scheduledDeparture?.let {
-                                if (station.scheduledArrival != null) append(" • ")
-                                append("Dep ${it.hour}:${it.minute.toString().padStart(2, '0')}")
-                            }
-                            if (station.delayMinutes > 0) {
-                                append(" (+${station.delayMinutes} min)")
-                            }
-                        }.ifBlank { "Timing not available" },
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+
+                    if (station.delayMinutes > 0) {
+                        Text(
+                            text = "Delayed by ${station.delayMinutes} min",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DelayAmber,
+                        )
+                    }
                 }
 
                 // Status badge

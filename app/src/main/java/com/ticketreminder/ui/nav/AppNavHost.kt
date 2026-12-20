@@ -384,11 +384,14 @@ fun AppNavHost(
 
             // settings
             composable("settings") {
+                val themeMode by container.themeMode.collectAsStateWithLifecycle()
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     permissionGate = permissionGate,
                     prefs = prefs,
                     updateCoordinator = container.updateCoordinator,
+                    themeMode = themeMode,
+                    onThemeModeChange = { container.setThemeMode(it) },
                 )
             }
 
