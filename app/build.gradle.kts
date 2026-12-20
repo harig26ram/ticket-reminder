@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -15,7 +15,7 @@ android {
 
     // Release signing credentials live in keystore.properties at the repo root
     // (gitignored; generated via tools/make-keystore.ps1). When the file is
-    // absent — CI, fresh clones — the release build falls back to the debug
+    // absent â€” CI, fresh clones â€” the release build falls back to the debug
     // signing config so it still produces an installable APK.
     val keystoreProperties = Properties().apply {
         val f = rootProject.file("keystore.properties")
@@ -38,8 +38,8 @@ android {
         applicationId = "com.ticketreminder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
         buildConfigField("String", "RAILRADAR_API_KEY", "\"${railRadarApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
