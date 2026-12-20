@@ -119,6 +119,50 @@ class DaoTest {
     }
 
     @Test
+    fun stationCoordinateQueries_splitStationsAndCountWithCoordinates() = runBlocking {
+        val dao = db.catalogDao()
+        dao.insertStations(
+            listOf(
+                StationSummary("NDLS", "New Delhi", "NR", "Delhi", 28.6431, 77.2197),
+                StationSummary("MAS", "MGR Chennai Central", "SR", "Tamil Nadu", 13.0827, 80.2707),
+                StationSummary("XYZ", "No Coords Halt", "", "", 0.0, 0.0),
+            ),
+        )
+
+        assertEquals(2, dao.countStationsWithCoordinates())
+        assertEquals(
+            listOf("MGR Chennai Central", "New Delhi"),
+            dao.allStationsWithCoordinates().map { it.name },
+        )
+        assertEquals(listOf("No Coords Halt"), dao.allStationsWithoutCoordinates().map { it.name })
+        assertEquals(
+            listOf("MGR Chennai Central", "New Delhi"),
+            dao.listStationsWithCoordinates(limit = 10).map { it.name },
+        )
+        assertEquals(
+            listOf("No Coords Halt"),
+            dao.listStationsWithoutCoordinates(limit = 10).map { it.name },
+        )
+
+        val chennai = dao.stationByCode("MAS")!!
+        assertEquals("Tamil Nadu", chennai.state)
+        assertEquals(13.0827, chennai.lat, 0.0)
+        assertEquals(80.2707, chennai.lng, 0.0)
+        assertTrue(chennai.hasCoordinates)
+        assertTrue(!dao.stationByCode("XYZ")!!.hasCoordinates)
+    }
+
+    @Test
+    fun stationSummary_hasCoordinatesRejectsZeroOutOfRangeAndNonFinite() {
+        assertTrue(StationSummary("A", "A", "", "", 13.08, 80.27).hasCoordinates)
+        assertTrue(!StationSummary("Z", "Z", "", "", 0.0, 0.0).hasCoordinates)
+        assertTrue(!StationSummary("N", "N", "", "", 13.08, Double.NaN).hasCoordinates)
+        assertTrue(!StationSummary("I", "I", "", "", Double.POSITIVE_INFINITY, 80.27).hasCoordinates)
+        assertTrue(!StationSummary("L", "L", "", "", 95.0, 80.27).hasCoordinates)
+        assertTrue(!StationSummary("G", "G", "", "", 13.08, 200.0).hasCoordinates)
+    }
+
+    @Test
     fun upsertSchedule_roundTrips() = runBlocking {
         val dao = db.scheduleDao()
         val schedule = TrainSchedule(

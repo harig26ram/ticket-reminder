@@ -2,12 +2,12 @@
 <resources>
     <string name="app_name">Ticket Reminder</string>
     <string name="tatkal_label">Tatkal</string>
-    <string name="no_routes_empty_state">No routes yet â€” add one</string>
+    <string name="no_routes_empty_state">No routes yet — add one</string>
     <string name="add_route_content_desc">Add route</string>
     <string name="delete_content_desc">Delete</string>
 
     <!-- Widget strings -->
-    <string name="widget_loading">Loadingâ€¦</string>
+    <string name="widget_loading">Loading…</string>
     <string name="widget_no_trips">No trips yet</string>
     <string name="widget_open_irctc">Open IRCTC</string>
 

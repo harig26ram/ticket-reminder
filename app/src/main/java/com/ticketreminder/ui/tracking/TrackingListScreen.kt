@@ -14,13 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import java.time.LocalDate
 
 /**
- * TrackingListScreen â€” Shows quick track input + active trips.
+ * TrackingListScreen — Shows quick track input + active trips.
  *
  * Bottom nav "Track" tab:
  * - Quick track by train number + date (no trip required)
@@ -223,7 +222,12 @@ private fun TripTrackingCard(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = "ðŸš‚", fontSize = 24.sp)
+                    Icon(
+                        imageVector = Icons.Default.Train,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -235,7 +239,7 @@ private fun TripTrackingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${route.trainNumber} â€¢ ${route.fromStationCode} â†’ ${route.toStationCode}",
+                        text = "${route.trainNumber} • ${route.fromStationCode} → ${route.toStationCode}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -49,6 +49,22 @@ interface CatalogDao {
     @Query("SELECT * FROM station_summary ORDER BY name LIMIT :limit")
     suspend fun listStations(limit: Int = 100): List<StationSummary>
 
+    /** Stations that have usable map coordinates, ordered by name. */
+    @Query("SELECT * FROM station_summary WHERE (lat != 0.0 OR lng != 0.0) ORDER BY name LIMIT :limit")
+    suspend fun listStationsWithCoordinates(limit: Int = 500): List<StationSummary>
+
+    /** Stations without usable coordinates, ordered by name. */
+    @Query("SELECT * FROM station_summary WHERE lat = 0.0 AND lng = 0.0 ORDER BY name LIMIT :limit")
+    suspend fun listStationsWithoutCoordinates(limit: Int = 500): List<StationSummary>
+
+    /** Every station with map coordinates (used to plot the station map). */
+    @Query("SELECT * FROM station_summary WHERE (lat != 0.0 OR lng != 0.0) ORDER BY name")
+    suspend fun allStationsWithCoordinates(): List<StationSummary>
+
+    /** Every station without coordinates (available for tracking, no 3D preview). */
+    @Query("SELECT * FROM station_summary WHERE lat = 0.0 AND lng = 0.0 ORDER BY name")
+    suspend fun allStationsWithoutCoordinates(): List<StationSummary>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrains(trains: List<TrainSummary>)
 
@@ -57,4 +73,10 @@ interface CatalogDao {
 
     @Query("SELECT COUNT(*) FROM train_summary")
     suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM station_summary")
+    suspend fun countStations(): Int
+
+    @Query("SELECT COUNT(*) FROM station_summary WHERE (lat != 0.0 OR lng != 0.0)")
+    suspend fun countStationsWithCoordinates(): Int
 }

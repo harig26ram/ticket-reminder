@@ -64,7 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * AppNavHost â€” Navigation host with all routes registered:
+ * AppNavHost — Navigation host with all routes registered:
  *
  * Bottom nav tabs:
  * - home_map (start destination after onboarding)
@@ -80,7 +80,7 @@ import kotlinx.coroutines.launch
  * - onboarding
  *
  * Predictive back: uses NavHost defaults (no opt-out).
- * First launch â†’ onboarding (via prefs "onboarding_done" flag); after done â†’ home_map.
+ * First launch → onboarding (via prefs "onboarding_done" flag); after done → home_map.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +95,9 @@ fun AppNavHost(
     val scheduler: ExactAlarmScheduler = container.exactAlarmScheduler
     val clock: Clock = container.clock
     val appDao = container.database.appDao()
+    val catalogDao = container.database.catalogDao()
     val prefs = container.prefs
+    val context = androidx.compose.ui.platform.LocalContext.current
     val permissionGate: PermissionGate = container.permissionGate
 
     // Observe routes from DAO
@@ -141,10 +143,11 @@ fun AppNavHost(
             // Bottom Nav Tabs
             // ============================================
 
-            // home_map â€” map-centric home screen (start destination)
+            // home_map — map-centric home screen (start destination)
             composable("home_map") {
                 HomeMapScreen(
                     routes = routes,
+                    catalogDao = catalogDao,
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
@@ -160,9 +163,9 @@ fun AppNavHost(
                 )
             }
 
-            // home_list â€” route list home screen
+            // home_list — route list home screen
             composable("home_list") {
-                // TODO: Phase 2 â€” HomeListScreen (enhanced RoutesScreen)
+                // TODO: Phase 2 — HomeListScreen (enhanced RoutesScreen)
                 RoutesScreen(
                     routes = routes,
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
@@ -183,11 +186,12 @@ fun AppNavHost(
             // stations - station explorer screen
             composable("stations") {
                 StationExplorerScreen(
-                    catalogDao = container.database.catalogDao(),
+                    catalogDao = catalogDao,
                     onStationClick = { station ->
                         navController.navigate("station3d/${station.code}")
                     },
                     onBack = { navController.popBackStack() },
+                    onRefreshCatalog = { container.ensureCatalogPopulated(context) },
                 )
             }
 
@@ -243,7 +247,7 @@ fun AppNavHost(
             // Other Routes (no bottom nav)
             // ============================================
 
-            // routeEditor?routeId={id} â€” create or edit a route
+            // routeEditor?routeId={id} — create or edit a route
             composable(
                 route = "routeEditor?routeId={routeId}",
                 arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
@@ -273,10 +277,11 @@ fun AppNavHost(
                     },
                     catalogSource = catalogSource,
                     appDao = appDao,
+                    scheduleSource = container.scheduleSource,
                 )
             }
 
-            // newTrip?routeId={id} â€” create a new trip for a route
+            // newTrip?routeId={id} — create a new trip for a route
             composable(
                 route = "newTrip?routeId={routeId}",
                 arguments = listOf(androidx.navigation.navArgument("routeId") { type = NavType.LongType }),
@@ -296,7 +301,7 @@ fun AppNavHost(
                 )
             }
 
-            // tripDetail/{id} â€” trip detail screen
+            // tripDetail/{id} — trip detail screen
             composable(
                 route = "tripDetail/{tripId}",
                 arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
@@ -311,7 +316,7 @@ fun AppNavHost(
                 )
             }
 
-            // liveTracking/{tripId} â€” live train tracking screen (from trip detail)
+            // liveTracking/{tripId} — live train tracking screen (from trip detail)
             composable(
                 route = "liveTracking/{tripId}",
                 arguments = listOf(androidx.navigation.navArgument("tripId") { type = NavType.LongType }),
@@ -348,7 +353,7 @@ fun AppNavHost(
                 }
             }
 
-            // liveTrackingTrain â€” direct tracking by train number/date (no trip required)
+            // liveTrackingTrain — direct tracking by train number/date (no trip required)
             composable(
                 route = "liveTrackingTrain?trainNumber={trainNumber}&journeyDate={journeyDate}&trainName={trainName}",
                 arguments = listOf(
@@ -399,7 +404,7 @@ fun AppNavHost(
         }
     }
 
-    // Update dialog overlay â€” observes coordinator state
+    // Update dialog overlay — observes coordinator state
     val updateState by container.updateCoordinator.state.collectAsStateWithLifecycle()
     if (updateState.showDialog) {
         UpdateDialog(

@@ -1,16 +1,59 @@
 ﻿package com.ticketreminder.ui.routes
 
+import android.animation.ValueAnimator
+import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,38 +61,55 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.data.Route
-import org.maplibre.android.MapLibre
+import com.ticketreminder.ui.maps.MAP_STYLE_DARK
+import com.ticketreminder.ui.maps.MapLibreMapView
+import com.ticketreminder.ui.maps.hasMapCoordinate
+import com.ticketreminder.ui.maps.pointFeature
+import com.ticketreminder.ui.maps.upsertGeoJson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.android.style.sources.Source
-import com.google.gson.JsonObject
-import com.google.gson.JsonArray
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private const val SRC_ROUTE_LINES = "home-route-lines"
+private const val SRC_ROUTE_ENDS = "home-route-ends"
+private const val LAYER_ORIGIN_HALO = "home-route-origin-halo"
+
+/** Distinct, readable line colors for saved routes (indexed by route order). */
+private val RoutePalette = listOf("#818CF8", "#34D399", "#FBBF24", "#F472B6", "#22D3EE", "#C084FC")
 
 /**
- * HomeMapScreen â€” Map-centric home screen (FlightRadar24-style).
+ * HomeMapScreen — map-centric home screen.
  *
- * Shows a full-screen map with:
- * - User's active routes as colored lines
- * - Train position markers with status labels
- * - Station dots along routes
- * - Bottom sheet with route cards
- * - Search bar overlay
- * - FAB for adding new routes
+ * - Plots each saved route as a colored line between its two station
+ *   coordinates (resolved from the bundled station catalog).
+ * - Labels endpoints, marks origins with a pulsing halo, and fits the camera
+ *   to the saved routes (falling back to the India overview when none exist).
+ * - Functional zoom / 3D-tilt / recenter map controls.
+ * - Search filters the collapsible route sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeMapScreen(
     routes: List<Route>,
+    catalogDao: CatalogDao?,
     onAddRoute: () -> Unit,
     onEditRoute: (Long) -> Unit,
     onNewTrip: (Long) -> Unit,
@@ -59,37 +119,241 @@ fun HomeMapScreen(
     modifier: Modifier = Modifier,
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    var showBottomSheet by remember { mutableStateOf(true) }
+    var sheetExpanded by remember { mutableStateOf(true) }
+    var is3D by remember { mutableStateOf(false) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var routeCoords by remember { mutableStateOf<Map<String, Pair<Double, Double>>>(emptyMap()) }
+    var fitTick by remember { mutableStateOf(0) }
+    var fittedKey by remember { mutableStateOf<String?>(null) }
+    var haloAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            haloAnimator?.cancel()
+            haloAnimator = null
+        }
+    }
+
+    // Resolve route endpoint coordinates from the station catalog.
+    val stationCodes = remember(routes) {
+        routes.flatMap { listOf(it.fromStationCode, it.toStationCode) }
+            .map { it.trim().uppercase() }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+    LaunchedEffect(stationCodes, catalogDao) {
+        routeCoords = withContext(Dispatchers.IO) {
+            val dao = catalogDao
+            if (dao == null) {
+                emptyMap()
+            } else {
+                stationCodes.mapNotNull { code ->
+                    dao.stationByCode(code)
+                        ?.takeIf { hasMapCoordinate(it.lat, it.lng) }
+                        ?.let { code to (it.lat to it.lng) }
+                }.toMap()
+            }
+        }
+    }
+
+    val filteredRoutes = remember(routes, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) {
+            routes
+        } else {
+            routes.filter { route ->
+                route.name.contains(q, ignoreCase = true) ||
+                    route.trainNumber.contains(q, ignoreCase = true) ||
+                    route.fromStationCode.contains(q, ignoreCase = true) ||
+                    route.toStationCode.contains(q, ignoreCase = true)
+            }
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Map background
-        HomeMap(
-            routes = routes,
+        // --- Real MapLibre map ---
+        MapLibreMapView(
             modifier = Modifier.fillMaxSize(),
+            styleUri = MAP_STYLE_DARK,
+            onMapReady = { mapView ->
+                mapView.getMapAsync { mapInstance ->
+                    mapInstance.uiSettings.isScrollGesturesEnabled = true
+                    mapInstance.uiSettings.isZoomGesturesEnabled = true
+                    mapInstance.uiSettings.isRotateGesturesEnabled = true
+                    mapInstance.uiSettings.isTiltGesturesEnabled = true
+                    mapInstance.uiSettings.isCompassEnabled = true
+                    map = mapInstance
+                    mapInstance.setStyle(Style.Builder().fromUri(MAP_STYLE_DARK)) { loaded ->
+                        style = loaded
+                    }
+                }
+            },
         )
 
-        // Search bar overlay
-        SearchBar(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
+        val activeStyle = style
+        val activeMap = map
+
+        // Draw / update route lines, endpoints, labels whenever data changes.
+        LaunchedEffect(activeStyle, routes, routeCoords) {
+            if (activeStyle == null) return@LaunchedEffect
+            drawHomeRoutes(activeStyle, routes, routeCoords)
+        }
+
+        // Animate the origin halo while at least one route is plotted.
+        LaunchedEffect(activeStyle, routes, routeCoords) {
+            val hasOrigin = routes.any { route ->
+                routeCoords[route.fromStationCode.uppercase()] != null
+            }
+            if (activeStyle != null && hasOrigin) {
+                if (haloAnimator == null) {
+                    haloAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 1600L
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        interpolator = AccelerateDecelerateInterpolator()
+                        addUpdateListener { anim ->
+                            val t = anim.animatedValue as Float
+                            (activeStyle.getLayer(LAYER_ORIGIN_HALO) as? CircleLayer)?.setProperties(
+                                PropertyFactory.circleRadius(7f + 11f * t),
+                                PropertyFactory.circleOpacity(0.35f - 0.25f * t),
+                            )
+                        }
+                        start()
+                    }
+                }
+            } else {
+                haloAnimator?.cancel()
+                haloAnimator = null
+            }
+        }
+
+        // Fit camera to the plotted routes when routes / coordinates / recenter change.
+        LaunchedEffect(activeMap, routes, routeCoords, fitTick) {
+            if (activeMap == null) return@LaunchedEffect
+            val key = routes.joinToString("|") { route ->
+                val from = routeCoords[route.fromStationCode.uppercase()]
+                val to = routeCoords[route.toStationCode.uppercase()]
+                "${route.id}:$from>$to"
+            } + "#$fitTick"
+            if (fittedKey != key) {
+                fittedKey = key
+                fitCameraToHomeRoutes(activeMap, routes, routeCoords)
+            }
+        }
+
+        // --- Search bar overlay ---
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp, vertical = 56.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth(),
+            placeholder = {
+                Text(
+                    "Search saved routes, trains, stations...",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+            singleLine = true,
         )
 
-        // Map controls (right side)
-        MapControls(
+        // Plotted-routes status pill under the search bar.
+        if (routes.isNotEmpty()) {
+            val plotted = routes.count { route ->
+                routeCoords[route.fromStationCode.uppercase()] != null &&
+                    routeCoords[route.toStationCode.uppercase()] != null
+            }
+            MapStatusPill(
+                text = if (plotted == routes.size) {
+                    "All ${routes.size} routes on map"
+                } else {
+                    "$plotted of ${routes.size} routes on map"
+                },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 76.dp),
+            )
+        }
+
+        // --- Map controls (right) ---
+        Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp),
-        )
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MapControlButton(
+                onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn(), 250) },
+                content = { Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
+            )
+            MapControlButton(
+                onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut(), 250) },
+                content = { Text("−", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
+            )
+            MapControlButton(
+                onClick = {
+                    is3D = !is3D
+                    map?.animateCamera(
+                        CameraUpdateFactory.tiltTo(if (is3D) 55.0 else 0.0),
+                        400,
+                    )
+                },
+                content = {
+                    Text(
+                        "3D",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (is3D) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                },
+            )
+            MapControlButton(
+                onClick = { fitTick++ },
+                content = {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = "Recenter on routes",
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+        }
 
-        // FAB
+        // --- Add route FAB ---
+        val fabBottom by animateDpAsState(
+            targetValue = if (sheetExpanded) 356.dp else 112.dp,
+            label = "fab-bottom",
+        )
         FloatingActionButton(
             onClick = onAddRoute,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = if (showBottomSheet) 340.dp else 96.dp),
+                .padding(end = 16.dp, bottom = fabBottom),
             shape = RoundedCornerShape(16.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -97,205 +361,224 @@ fun HomeMapScreen(
             Icon(Icons.Filled.Add, contentDescription = "Add Route")
         }
 
-        // Bottom sheet with routes
-        if (showBottomSheet) {
-            BottomSheet(
-                routes = routes,
-                onEditRoute = onEditRoute,
-                onNewTrip = onNewTrip,
-                onTrackRoute = onTrackRoute,
-                onDeleteRoute = onDeleteRoute,
-                permissionGate = permissionGate,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
+        // --- Collapsible bottom sheet with route cards ---
+        RoutesBottomSheet(
+            routes = filteredRoutes,
+            totalRoutes = routes.size,
+            expanded = sheetExpanded,
+            showNoMatch = routes.isNotEmpty() && filteredRoutes.isEmpty(),
+            onToggleExpanded = { sheetExpanded = !sheetExpanded },
+            onEditRoute = onEditRoute,
+            onAddRoute = onAddRoute,
+            onNewTrip = onNewTrip,
+            onTrackRoute = onTrackRoute,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
-/**
- * MapLibre map view showing routes and train positions.
- */
-@Composable
-private fun HomeMap(
+/** Draws route lines, endpoints, labels and origin halos into the active style. */
+private fun drawHomeRoutes(
+    style: Style,
     routes: List<Route>,
-    modifier: Modifier = Modifier,
+    coords: Map<String, Pair<Double, Double>>,
 ) {
-    AndroidView(
-        factory = { ctx ->
-            MapLibre.getInstance(ctx)
-            MapView(ctx).apply {
-                getMapAsync { map ->
-                    map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/dark")) { style ->
-                        // Add route lines
-                        addRouteLines(map, style, routes)
+    val lineFeatures = mutableListOf<Feature>()
+    val endFeatures = mutableListOf<Feature>()
+    val originFeatures = mutableListOf<Feature>()
 
-                        // Add station markers
-                        addStationMarkers(map, style, routes)
-
-                        // Fit camera to show all routes
-                        fitToRoutes(map, routes)
-                    }
-
-                    // Enable gestures
-                    map.uiSettings.isScrollGesturesEnabled = true
-                    map.uiSettings.isZoomGesturesEnabled = true
-                    map.uiSettings.isRotateGesturesEnabled = true
-                    map.uiSettings.isTiltGesturesEnabled = true
-                }
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-/**
- * Add route lines to the map.
- */
-private fun addRouteLines(map: MapLibreMap, style: Style, routes: List<Route>) {
-    // For each route, create a LineString source and layer
-    // This is a simplified version â€” in production, we'd use actual station coordinates
     routes.forEachIndexed { index, route ->
-        val sourceId = "route-$index"
+        val color = RoutePalette[index % RoutePalette.size]
+        val from = coords[route.fromStationCode.uppercase()]
+        val to = coords[route.toStationCode.uppercase()]
 
-        // Create a simple line from origin to destination
-        // In production, this would use actual station coordinates
-        val lineJson = JsonObject().apply {
-            addProperty("type", "Feature")
-            add("properties", JsonObject().apply {
-                addProperty("id", route.id)
-                addProperty("name", route.name)
-                addProperty("color", if (index % 2 == 0) "#6366F1" else "#22C55E")
-            })
-            add("geometry", JsonObject().apply {
-                addProperty("type", "LineString")
-                add("coordinates", JsonArray().apply {
-                    // Placeholder coordinates â€” replace with actual station coords
-                    add(JsonArray().apply { add(77.2090); add(28.6139) })
-                    add(JsonArray().apply { add(72.8333); add(18.9667) })
-                })
-            })
+        if (from != null && to != null) {
+            val line = LineString.fromLngLats(
+                listOf(
+                    Point.fromLngLat(from.second, from.first),
+                    Point.fromLngLat(to.second, to.first),
+                ),
+            )
+            val feature = Feature.fromGeometry(line)
+            feature.addStringProperty("color", color)
+            lineFeatures += feature
         }
 
-        style.addSource(GeoJsonSource(sourceId, lineJson.toString()))
-
-        style.addLayer(
-            org.maplibre.android.style.layers.LineLayer("line-$index", sourceId).withProperties(
-                PropertyFactory.lineColor(
-                    if (index % 2 == 0) "#6366F1" else "#22C55E"
+        from?.let { (lat, lng) ->
+            endFeatures += pointFeature(
+                lat = lat,
+                lng = lng,
+                properties = mapOf(
+                    "label" to route.fromStationCode.uppercase(),
+                    "color" to color,
+                    "role" to "from",
                 ),
-                PropertyFactory.lineWidth(3f),
-                PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(org.maplibre.android.style.layers.Property.LINE_JOIN_ROUND),
             )
+            originFeatures += pointFeature(
+                lat = lat,
+                lng = lng,
+                properties = mapOf("color" to "#F97316"),
+            )
+        }
+        to?.let { (lat, lng) ->
+            endFeatures += pointFeature(
+                lat = lat,
+                lng = lng,
+                properties = mapOf(
+                    "label" to route.toStationCode.uppercase(),
+                    "color" to color,
+                    "role" to "to",
+                ),
+            )
+        }
+    }
+
+    // Create sources before adding layers that reference them.
+    style.upsertGeoJson(SRC_ROUTE_LINES, lineFeatures)
+    style.upsertGeoJson(SRC_ROUTE_ENDS, endFeatures)
+    style.upsertGeoJson("home-route-origins", originFeatures)
+    ensureHomeLayers(style)
+}
+
+private fun ensureHomeLayers(style: Style) {
+    if (style.getLayer("home-route-glow") == null) {
+        style.addLayer(
+            LineLayer("home-route-glow", SRC_ROUTE_LINES).withProperties(
+                PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+                PropertyFactory.lineWidth(11f),
+                PropertyFactory.lineOpacity(0.20f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            ),
+        )
+    }
+    if (style.getLayer("home-route-line") == null) {
+        style.addLayer(
+            LineLayer("home-route-line", SRC_ROUTE_LINES).withProperties(
+                PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+                PropertyFactory.lineWidth(3.5f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            ),
+        )
+    }
+    if (style.getLayer(LAYER_ORIGIN_HALO) == null) {
+        style.addLayer(
+            CircleLayer(LAYER_ORIGIN_HALO, "home-route-origins").withProperties(
+                PropertyFactory.circleRadius(10f),
+                PropertyFactory.circleColor("#F97316"),
+                PropertyFactory.circleOpacity(0.28f),
+            ),
+        )
+    }
+    if (style.getLayer("home-route-end-dots") == null) {
+        style.addLayer(
+            CircleLayer("home-route-end-dots", SRC_ROUTE_ENDS).withProperties(
+                PropertyFactory.circleRadius(
+                    Expression.switchCase(
+                        Expression.eq(Expression.get("role"), "from"),
+                        Expression.literal(6.5f),
+                        Expression.literal(5f),
+                    ),
+                ),
+                PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
+                PropertyFactory.circleStrokeColor("#0F172A"),
+                PropertyFactory.circleStrokeWidth(2f),
+            ),
+        )
+    }
+    if (style.getLayer("home-route-end-labels") == null) {
+        style.addLayer(
+            SymbolLayer("home-route-end-labels", SRC_ROUTE_ENDS).withProperties(
+                PropertyFactory.textField(Expression.get("label")),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textSize(10.5f),
+                PropertyFactory.textColor("#F8FAFC"),
+                PropertyFactory.textHaloColor("#0F172A"),
+                PropertyFactory.textHaloWidth(1.6f),
+                PropertyFactory.textOffset(arrayOf(0f, 1.25f)),
+                PropertyFactory.textAllowOverlap(true),
+            ),
         )
     }
 }
 
-/**
- * Add station markers to the map.
- */
-private fun addStationMarkers(map: MapLibreMap, style: Style, routes: List<Route>) {
-    // Placeholder â€” in production, add station markers using SymbolLayer
-    // with actual station coordinates from the route data
-}
-
-/**
- * Fit camera to show all routes.
- */
-private fun fitToRoutes(map: MapLibreMap, routes: List<Route>) {
-    if (routes.isEmpty()) {
-        // Default to India center
-        map.animateCamera(
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder()
-                    .target(LatLng(28.6139, 77.2090))
-                    .zoom(5.0)
-                    .build()
-            )
+private fun fitCameraToHomeRoutes(
+    map: MapLibreMap,
+    routes: List<Route>,
+    coords: Map<String, Pair<Double, Double>>,
+) {
+    val points = routes.flatMap { route ->
+        listOfNotNull(
+            coords[route.fromStationCode.uppercase()],
+            coords[route.toStationCode.uppercase()],
         )
-        return
+    }.distinct().map { (lat, lng) -> LatLng(lat, lng) }
+
+    when {
+        points.isEmpty() -> {
+            map.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(22.0, 79.0))
+                        .zoom(4.5)
+                        .tilt(0.0)
+                        .build(),
+                ),
+                600,
+            )
+        }
+        points.size == 1 -> {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(points.first(), 9.0), 700)
+        }
+        else -> {
+            val bounds = LatLngBounds.Builder().apply {
+                points.forEach { include(it) }
+            }.build()
+            val started = runCatching {
+                map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 140), 800)
+            }.isSuccess
+            if (!started) {
+                map.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(bounds.center, 6.0),
+                    700,
+                )
+            }
+        }
     }
-
-    // Fit to India bounds (placeholder â€” use actual route bounds)
-    val bounds = LatLngBounds.Builder()
-        .include(LatLng(8.0, 68.0))   // South-West India
-        .include(LatLng(37.0, 97.0))  // North-East India
-        .build()
-
-    map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 60))
 }
 
-/**
- * Search bar overlay.
- */
 @Composable
-private fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+private fun MapStatusPill(
+    text: String,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = {
-            Text(
-                "Search train, station, or route...",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        leadingIcon = {
-            Icon(
-                Icons.Filled.Search,
-                contentDescription = "Search",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        shape = RoundedCornerShape(16.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        ),
-        singleLine = true,
-    )
-}
-
-/**
- * Map controls (zoom, 3D toggle, etc.).
- */
-@Composable
-private fun MapControls(
-    modifier: Modifier = Modifier,
-) {
-    Column(
+    Surface(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        tonalElevation = 3.dp,
     ) {
-        // Zoom in
-        MapControlButton(
-            onClick = { /* TODO: zoom in */ },
-            content = { Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
-        )
-
-        // Zoom out
-        MapControlButton(
-            onClick = { /* TODO: zoom out */ },
-            content = { Text("âˆ’", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
-        )
-
-        // 3D toggle
-        MapControlButton(
-            onClick = { /* TODO: toggle 3D */ },
-            content = { Text("3D", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(Color(0xFF818CF8), CircleShape),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
-/**
- * Individual map control button.
- */
 @Composable
 private fun MapControlButton(
     onClick: () -> Unit,
@@ -317,17 +600,19 @@ private fun MapControlButton(
 }
 
 /**
- * Bottom sheet showing route cards.
+ * Collapsible bottom sheet showing saved routes (scrollable list, filtered by search).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BottomSheet(
+private fun RoutesBottomSheet(
     routes: List<Route>,
+    totalRoutes: Int,
+    expanded: Boolean,
+    showNoMatch: Boolean,
+    onToggleExpanded: () -> Unit,
     onEditRoute: (Long) -> Unit,
+    onAddRoute: () -> Unit,
     onNewTrip: (Long) -> Unit,
     onTrackRoute: (Route) -> Unit,
-    onDeleteRoute: (Long) -> Unit,
-    permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -340,21 +625,26 @@ private fun BottomSheet(
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 24.dp),
+                .padding(top = 8.dp, bottom = 16.dp),
         ) {
-            // Drag handle
+            // Drag handle (tap to expand/collapse)
             Box(
                 modifier = Modifier
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(2.dp),
-                    )
-                    .align(Alignment.CenterHorizontally),
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleExpanded)
+                    .padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(2.dp),
+                        ),
+                )
+            }
 
             // Header
             Row(
@@ -368,36 +658,60 @@ private fun BottomSheet(
                     fontWeight = FontWeight.Bold,
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = "${routes.size} active",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = if (routes.size == totalRoutes) "${totalRoutes} active"
+                            else "${routes.size} of $totalRoutes",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    IconButton(onClick = onToggleExpanded) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            contentDescription = if (expanded) "Collapse routes" else "Expand routes",
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Route cards
-            if (routes.isEmpty()) {
-                EmptyRoutesState(onAddRoute = { onEditRoute(0) })
-            } else {
-                routes.forEach { route ->
-                    RouteCard(
-                        route = route,
-                        onEdit = { onEditRoute(route.id) },
-                        onNewTrip = { onNewTrip(route.id) },
-                        onTrack = { onTrackRoute(route) },
-                        onDelete = { onDeleteRoute(route.id) },
-                        permissionGate = permissionGate,
+            if (expanded) {
+                Spacer(modifier = Modifier.height(8.dp))
+                when {
+                    totalRoutes == 0 -> EmptyRoutesState(onAddRoute = onAddRoute)
+                    showNoMatch -> EmptyRoutesState(
+                        title = "No matching routes",
+                        message = "No saved route matches your search. Clear it to see all routes.",
+                        onAddRoute = onAddRoute,
+                        showButton = false,
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 4.dp),
+                    ) {
+                        items(routes, key = { it.id }) { route ->
+                            HomeRouteCard(
+                                route = route,
+                                index = routes.indexOf(route),
+                                onClick = { onEditRoute(route.id) },
+                                onNewTrip = { onNewTrip(route.id) },
+                                onTrack = { onTrackRoute(route) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -405,20 +719,19 @@ private fun BottomSheet(
 }
 
 /**
- * Route card in the bottom sheet.
+ * Compact route card in the bottom sheet: edit on tap, add trip, track live.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RouteCard(
+private fun HomeRouteCard(
     route: Route,
-    onEdit: () -> Unit,
+    index: Int,
+    onClick: () -> Unit,
     onNewTrip: () -> Unit,
     onTrack: () -> Unit,
-    onDelete: () -> Unit,
-    permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
+    val lineColor = Color(android.graphics.Color.parseColor(RoutePalette[index % RoutePalette.size]))
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -426,34 +739,28 @@ private fun RouteCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant,
-        ),
-        onClick = onEdit,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        onClick = onClick,
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Train icon
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(12.dp),
-                    ),
+                    .background(lineColor.copy(alpha = 0.20f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "ðŸš‚",
-                    fontSize = 20.sp,
+                Icon(
+                    imageVector = Icons.Filled.Train,
+                    contentDescription = null,
+                    tint = lineColor,
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
-            // Route info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = route.name,
@@ -462,75 +769,79 @@ private fun RouteCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = route.trainNumber,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Â·",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "${route.fromStationCode} â†’ ${route.toStationCode}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = "${route.trainNumber} · ${route.fromStationCode} → ${route.toStationCode}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${route.departureTime.format(timeFormatter)} → ${route.arrivalTime.format(timeFormatter)} · ${route.travelClass.code}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
+            FilledTonalIconButton(onClick = onNewTrip) {
+                Icon(Icons.Filled.Add, contentDescription = "New trip")
+            }
             FilledTonalIconButton(onClick = onTrack) {
-                Icon(Icons.Filled.Place, contentDescription = "Track")
+                Icon(Icons.Filled.Place, contentDescription = "Track live")
             }
         }
     }
 }
 
 /**
- * Empty state when no routes exist.
+ * Empty state when no routes exist (or none match the search).
  */
 @Composable
 private fun EmptyRoutesState(
     onAddRoute: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "No routes yet",
+    message: String = "Add your first train route to see it on the map.",
+    showButton: Boolean = true,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
+            .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Train,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "ðŸš‚",
-            fontSize = 48.sp,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "No routes yet",
+            text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Add your first train route to get started",
+            text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        FilledTonalButton(onClick = onAddRoute) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Add Route")
+        if (showButton) {
+            Spacer(modifier = Modifier.height(14.dp))
+            FilledTonalButton(onClick = onAddRoute) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Route")
+            }
         }
     }
 }
-
-
-

@@ -62,10 +62,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * RouteCard â€” displays a single route with:
+ * RouteCard — displays a single route with:
  * - Train number chip
  * - Route name
- * - FROM â†’ TO station codes
+ * - FROM → TO station codes
  * - Travel class badge
  * - Tatkal badge (if enabled)
  * - Staggered entrance animation
@@ -87,7 +87,7 @@ fun RouteCard(
     
     // Time formatter for display
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-    val timeRange = "${route.departureTime.format(timeFormatter)} â€“ ${route.arrivalTime.format(timeFormatter)}"
+    val timeRange = "${route.departureTime.format(timeFormatter)} – ${route.arrivalTime.format(timeFormatter)}"
 
     // Swipe-to-dismiss state
     val swipeOffsetX = remember { mutableStateOf(0f) }
@@ -171,7 +171,7 @@ fun RouteCard(
                 )
             }
 
-            // Foreground card with swipe gesture â€” Clean Transit style
+            // Foreground card with swipe gesture — Clean Transit style
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,7 +237,7 @@ fun RouteCard(
                         )
                     }
 
-                    // FROM â†’ TO with time range
+                    // FROM → TO with time range
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),

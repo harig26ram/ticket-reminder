@@ -38,7 +38,9 @@ class AppContainer(context: Context) {
         appContext,
         AppDatabase::class.java,
         AppDatabase.NAME,
-    ).build()
+    )
+        .addMigrations(AppDatabase.MIGRATION_1_2)
+        .build()
 
     val clock: Clock = object : Clock {
         override val now: ZonedDateTime get() = ZonedDateTime.now(IST)
@@ -109,6 +111,11 @@ class AppContainer(context: Context) {
                     client = httpClient,
                     json = json,
                     apiKey = railRadarApiKey,
+                    stationLookup = { code ->
+                        database.catalogDao().stationByCode(code)
+                            ?.takeIf { it.hasCoordinates }
+                            ?.let { it.lat to it.lng }
+                    },
                 ),
                 com.ticketreminder.tracking.NtesTrackingSource(httpClient),
             )
@@ -138,13 +145,16 @@ class AppContainer(context: Context) {
     /**
      * Bulk-inserts the bundled catalog on first launch only (count == 0 guard
      * inside the same transaction, so a failed run leaves the DB empty and a
-     * retry re-triggers the next launch).
+     * retry re-triggers the next launch). Upgraded installs whose station rows
+     * still lack coordinates are refreshed once from the enriched asset.
      */
     suspend fun ensureCatalogPopulated(context: Context) {
         database.withTransaction {
             val dao = database.catalogDao()
             if (dao.count() == 0) {
                 dao.insertTrains(readAsset(context, ASSET_TRAINS))
+            }
+            if (dao.countStations() == 0 || dao.countStationsWithCoordinates() == 0) {
                 dao.insertStations(readAsset(context, ASSET_STATIONS))
             }
         }

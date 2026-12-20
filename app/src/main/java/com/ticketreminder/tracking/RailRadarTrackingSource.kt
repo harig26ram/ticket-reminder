@@ -33,6 +33,8 @@ class RailRadarTrackingSource(
     private val json: Json,
     private val apiKey: String = "",
     private val baseUrl: String = "https://api.railradar.in/v1/trains",
+    /** Optional fallback: station code → (lat, lng) from the bundled catalog. */
+    private val stationLookup: (suspend (String) -> Pair<Double, Double>?)? = null,
 ) : LiveTrackingSource {
 
     override val sourceName: String = "RailRadar"
@@ -88,9 +90,17 @@ class RailRadarTrackingSource(
         }
     }
 
-    private fun parseLiveData(trainNumber: String, journeyDate: String, data: JsonObject): TrackingResult {
+    private suspend fun parseLiveData(trainNumber: String, journeyDate: String, data: JsonObject): TrackingResult {
         val route = data["route"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: emptyList()
-        val stations = route.map { parseStation(it, journeyDate) }
+        val stations = route.map { parseStation(it, journeyDate) }.map { station ->
+            if (station.code.isNotBlank() && !hasValidCoordinate(station.lat, station.lng)) {
+                lookupCoordinates(station.code)?.let { (lat, lng) ->
+                    station.copy(lat = lat, lng = lng)
+                } ?: station
+            } else {
+                station
+            }
+        }
 
         if (stations.isEmpty() && data["currentLocation"] == null) {
             return TrackingResult.NoData
@@ -120,14 +130,29 @@ class RailRadarTrackingSource(
             ?: ""
 
         val currentStationFromTimeline = stations.firstOrNull { it.code == currentCode && currentCode.isNotBlank() }
-        val currentLat = currentLocation?.double("lat")
-            ?: currentLocation?.double("latitude")
-            ?: currentStationFromTimeline?.lat
-            ?: 0.0
-        val currentLng = currentLocation?.double("lng")
-            ?: currentLocation?.double("longitude")
-            ?: currentStationFromTimeline?.lng
-            ?: 0.0
+        val resolvedCurrent = currentStationFromTimeline?.takeIf { hasValidCoordinate(it.lat, it.lng) }
+            ?: currentCode.takeIf { it.isNotBlank() }?.let { code ->
+                lookupCoordinates(code)?.let { (lat, lng) ->
+                    currentStationFromTimeline?.copy(lat = lat, lng = lng)
+                        ?: TrackingStation(
+                            code = code,
+                            name = currentName,
+                            lat = lat,
+                            lng = lng,
+                            scheduledArrival = null,
+                            scheduledDeparture = null,
+                            actualArrival = null,
+                            actualDeparture = null,
+                            delayMinutes = 0,
+                            status = StationStatus.CURRENT,
+                        )
+                }
+            }
+        val locLat = currentLocation?.double("lat") ?: currentLocation?.double("latitude")
+        val locLng = currentLocation?.double("lng") ?: currentLocation?.double("longitude")
+        val hasLocCoords = locLat != null && locLng != null && hasValidCoordinate(locLat, locLng)
+        val currentLat = if (hasLocCoords) locLat!! else resolvedCurrent?.lat ?: 0.0
+        val currentLng = if (hasLocCoords) locLng!! else resolvedCurrent?.lng ?: 0.0
 
         val delayMinutes = data["delayMinutes"]?.jsonPrimitive?.intOrNull
             ?: currentLocation?.int("delayMinutes")
@@ -164,10 +189,17 @@ class RailRadarTrackingSource(
     private fun parseStation(obj: JsonObject, journeyDate: String): TrackingStation {
         val code = obj.string("stationCode") ?: obj.string("code").orEmpty()
         val name = obj.string("stationName") ?: obj.string("name").orEmpty()
+        val nestedStation = obj["station"]?.let { runCatching { it.jsonObject }.getOrNull() }
+        val coordsObj = obj["coordinates"]?.let { runCatching { it.jsonObject }.getOrNull() }
+            ?: nestedStation?.get("coordinates")?.let { runCatching { it.jsonObject }.getOrNull() }
         val lat = obj.double("lat") ?: obj.double("latitude")
-            ?: obj["station"]?.jsonObject?.double("lat") ?: 0.0
+            ?: nestedStation?.double("lat") ?: nestedStation?.double("latitude")
+            ?: coordsObj?.double("lat") ?: coordsObj?.double("latitude")
+            ?: 0.0
         val lng = obj.double("lng") ?: obj.double("longitude")
-            ?: obj["station"]?.jsonObject?.double("lng") ?: 0.0
+            ?: nestedStation?.double("lng") ?: nestedStation?.double("longitude")
+            ?: coordsObj?.double("lng") ?: coordsObj?.double("longitude")
+            ?: 0.0
 
         val status = when ((obj.string("status") ?: "").lowercase()) {
             "departed", "passed", "left" -> StationStatus.PASSED
@@ -252,6 +284,16 @@ class RailRadarTrackingSource(
         val offsetDays = ((dayOffset ?: 1) - 1).coerceAtLeast(0)
         return baseDate.plusDays(offsetDays.toLong()).atTime(time).atZone(IST)
     }
+
+    private suspend fun lookupCoordinates(code: String): Pair<Double, Double>? {
+        val fromCatalog = stationLookup?.invoke(code)?.takeIf { hasValidCoordinate(it.first, it.second) }
+        return fromCatalog
+    }
+
+    private fun hasValidCoordinate(lat: Double, lng: Double): Boolean =
+        lat.isFinite() && lng.isFinite() &&
+            (kotlin.math.abs(lat) > 0.0001 || kotlin.math.abs(lng) > 0.0001) &&
+            lat in -90.0..90.0 && lng in -180.0..180.0
 
     private fun JsonObject.string(key: String): String? =
         this[key]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
