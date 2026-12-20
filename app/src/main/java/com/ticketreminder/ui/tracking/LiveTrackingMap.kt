@@ -38,6 +38,7 @@ private const val SRC_ROUTE = "tracking-route"
 private const val SRC_STATIONS = "tracking-stations"
 private const val SRC_LABELS = "tracking-labels"
 private const val SRC_TRAIN = "tracking-train"
+private const val SRC_DEVICE = "tracking-device"
 private const val LAYER_TRAIN_HALO = "tracking-train-halo"
 
 private const val COLOR_PASSED = "#22C55E"
@@ -45,6 +46,13 @@ private const val COLOR_CURRENT_STATION = "#38BDF8"
 private const val COLOR_UPCOMING = "#94A3B8"
 private const val COLOR_SKIPPED = "#64748B"
 private const val COLOR_TRAIN = "#F97316"
+private const val COLOR_DEVICE = "#3B82F6"
+
+data class DeviceLocation(
+    val lat: Double,
+    val lng: Double,
+    val accuracyMeters: Float? = null,
+)
 
 /**
  * MapLibre GL map view for live train tracking.
@@ -54,6 +62,7 @@ private const val COLOR_TRAIN = "#F97316"
  * - station dots colored by status (passed / current / upcoming / skipped),
  * - labels for the current and next station,
  * - a pulsing train position marker,
+ * - optional device location (GPS/network) marker for "where I am now",
  * - camera auto-fit to the route (once per route/result load).
  *
  * Coordinates missing from the live feed are filled from the bundled catalog
@@ -66,6 +75,7 @@ fun LiveTrackingMap(
     currentPosition: LiveTrainPosition?,
     modifier: Modifier = Modifier,
     fitPadding: Int = 56,
+    deviceLocation: DeviceLocation? = null,
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -96,10 +106,10 @@ fun LiveTrackingMap(
 
     val activeMap = map
     val activeStyle = style
-    LaunchedEffect(activeMap, activeStyle, stations, currentPosition) {
+    LaunchedEffect(activeMap, activeStyle, stations, currentPosition, deviceLocation) {
         if (activeMap == null || activeStyle == null) return@LaunchedEffect
 
-        applyTrackingStyle(activeStyle, stations, currentPosition)
+        applyTrackingStyle(activeStyle, stations, currentPosition, deviceLocation)
 
         val fitKey = buildString {
             append(currentPosition?.trainNumber.orEmpty())
@@ -195,12 +205,32 @@ private fun ensureTrackingLayers(style: Style) {
             ),
         )
     }
+    if (style.getLayer("tracking-device-halo") == null) {
+        style.addLayer(
+            CircleLayer("tracking-device-halo", SRC_DEVICE).withProperties(
+                PropertyFactory.circleColor(COLOR_DEVICE),
+                PropertyFactory.circleRadius(18f),
+                PropertyFactory.circleOpacity(0.18f),
+            ),
+        )
+    }
+    if (style.getLayer("tracking-device-dot") == null) {
+        style.addLayer(
+            CircleLayer("tracking-device-dot", SRC_DEVICE).withProperties(
+                PropertyFactory.circleColor(COLOR_DEVICE),
+                PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2.5f),
+            ),
+        )
+    }
 }
 
 private fun applyTrackingStyle(
     style: Style,
     stations: List<TrackingStation>,
     position: LiveTrainPosition?,
+    deviceLocation: DeviceLocation? = null,
 ) {
     // Route line through stations with usable coordinates.
     val routeFeatures = mutableListOf<Feature>()
@@ -284,11 +314,18 @@ private fun applyTrackingStyle(
         emptyList()
     }
 
+    val deviceFeatures = if (deviceLocation != null && hasMapCoordinate(deviceLocation.lat, deviceLocation.lng)) {
+        listOf(pointFeature(deviceLocation.lat, deviceLocation.lng))
+    } else {
+        emptyList()
+    }
+
     // Create sources before adding layers that reference them.
     style.upsertGeoJson(SRC_ROUTE, routeFeatures)
     style.upsertGeoJson(SRC_STATIONS, stationFeatures)
     style.upsertGeoJson(SRC_LABELS, labelFeatures)
     style.upsertGeoJson(SRC_TRAIN, trainFeatures)
+    style.upsertGeoJson(SRC_DEVICE, deviceFeatures)
     ensureTrackingLayers(style)
 }
 

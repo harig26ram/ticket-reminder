@@ -1,5 +1,11 @@
 ﻿package com.ticketreminder.ui.tracking
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
@@ -49,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +67,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
@@ -93,10 +108,82 @@ fun EnhancedLiveTrackingScreen(
     trackingSource: com.ticketreminder.tracking.LiveTrackingSource,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
     var lastRefresh by remember { mutableStateOf(0L) }
     var autoRefresh by remember { mutableStateOf(true) }
     var refreshTick by remember { mutableStateOf(0) }
+    var myLocationEnabled by remember { mutableStateOf(false) }
+    var deviceLocation by remember { mutableStateOf<DeviceLocation?>(null) }
+    var locationError by remember { mutableStateOf<String?>(null) }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            myLocationEnabled = true
+            locationError = null
+        } else {
+            myLocationEnabled = false
+            locationError = "Location permission denied"
+        }
+    }
+
+    fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    DisposableEffect(myLocationEnabled) {
+        if (!myLocationEnabled) {
+            deviceLocation = null
+            onDispose { }
+        } else if (!hasLocationPermission()) {
+            myLocationEnabled = false
+            onDispose { }
+        } else {
+            val client = LocationServices.getFusedLocationProviderClient(context)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
+                .setMinUpdateIntervalMillis(5_000L)
+                .setMinUpdateDistanceMeters(10f)
+                .build()
+            val callback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    val loc = result.lastLocation ?: return
+                    deviceLocation = DeviceLocation(
+                        lat = loc.latitude,
+                        lng = loc.longitude,
+                        accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else null,
+                    )
+                    locationError = null
+                }
+            }
+            try {
+                client.lastLocation.addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        deviceLocation = DeviceLocation(
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else null,
+                        )
+                    }
+                }
+                client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+            } catch (e: SecurityException) {
+                locationError = "Location permission missing"
+                myLocationEnabled = false
+            } catch (e: Exception) {
+                locationError = "Location unavailable"
+                myLocationEnabled = false
+            }
+            onDispose {
+                runCatching { client.removeLocationUpdates(callback) }
+            }
+        }
+    }
 
     // Auto-refresh every 60 seconds + manual refresh/retry.
     LaunchedEffect(trainNumber, journeyDate, autoRefresh, refreshTick) {
@@ -137,6 +224,34 @@ fun EnhancedLiveTrackingScreen(
                     }
                 },
                 actions = {
+                    // Device location (GPS/mobile network) toggle
+                    IconButton(
+                        onClick = {
+                            if (myLocationEnabled) {
+                                myLocationEnabled = false
+                                deviceLocation = null
+                                locationError = null
+                            } else if (hasLocationPermission()) {
+                                locationError = null
+                                myLocationEnabled = true
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    ),
+                                )
+                            }
+                        },
+                    ) {
+                        Icon(
+                            Icons.Filled.MyLocation,
+                            contentDescription = if (myLocationEnabled) "Disable my location" else "Show my location",
+                            tint = if (myLocationEnabled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
                     // Auto-refresh toggle
                     IconButton(onClick = { autoRefresh = !autoRefresh }) {
                         Icon(
@@ -242,6 +357,7 @@ fun EnhancedLiveTrackingScreen(
                                 LiveTrackingMap(
                                     stations = result.stations,
                                     currentPosition = position,
+                                    deviceLocation = deviceLocation,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 MapBadge(
@@ -255,6 +371,26 @@ fun EnhancedLiveTrackingScreen(
                                         .padding(10.dp),
                                 )
                             }
+                        }
+                    }
+
+                    if (myLocationEnabled || locationError != null) {
+                        item(key = "device-location") {
+                            val text = when {
+                                locationError != null -> locationError!!
+                                deviceLocation != null -> {
+                                    val acc = deviceLocation?.accuracyMeters?.toInt()?.let { " ±${it}m" } ?: ""
+                                    "Your location: GPS/mobile network$acc"
+                                }
+                                else -> "Getting your location (GPS/mobile network)…"
+                            }
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (locationError != null) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
                         }
                     }
 
