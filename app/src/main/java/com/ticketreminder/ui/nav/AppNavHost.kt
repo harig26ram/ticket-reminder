@@ -143,7 +143,7 @@ fun AppNavHost(
             // Bottom Nav Tabs
             // ============================================
 
-            // home_map — map-centric home screen (start destination)
+            // home_map - map-centric home screen (start destination)
             composable("home_map") {
                 HomeMapScreen(
                     routes = routes,
@@ -159,6 +159,7 @@ fun AppNavHost(
                             appDao.deleteRoute(routeId)
                         }
                     },
+                    onOpenSettings = { navController.navigate("settings") },
                     permissionGate = permissionGate,
                 )
             }
