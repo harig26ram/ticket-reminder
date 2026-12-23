@@ -60,6 +60,7 @@ fun LiveTrackingScreen(
     trackingSource: com.ticketreminder.tracking.LiveTrackingSource,
     modifier: Modifier = Modifier,
 ) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(trainNumber, journeyDate) { mutableStateOf(false) }
     var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
     var isLoading by remember { mutableStateOf(true) }
     var lastRefresh by remember { mutableStateOf(0L) }
@@ -163,7 +164,7 @@ fun LiveTrackingScreen(
                 }
                 is TrackingResult.Success -> {
                     val success = trackingResult as TrackingResult.Success
-                    val position = success.position
+                    val position = success.stopSummary(expanded)
 
                     // Live status card
                     item {
@@ -175,6 +176,8 @@ fun LiveTrackingScreen(
                         LiveTrackingMap(
                             stations = success.stations,
                             currentPosition = position,
+                            trainName = trainName,
+                            showAllStations = expanded,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(240.dp),
@@ -186,16 +189,10 @@ fun LiveTrackingScreen(
                         JourneyProgressBar(progress = position.progressPercent)
                     }
 
-                    // Station timeline
                     item {
-                        Text(
-                            text = "Station Timeline",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                        )
+                        StationStopsHeader(success.stations, expanded) { expanded = !expanded }
                     }
-                    items(success.stations) { station ->
+                    items(success.stations.visibleStations(expanded)) { (_, station) ->
                         TrackingStationRow(station = station)
                     }
                 }

@@ -106,8 +106,13 @@ fun EnhancedLiveTrackingScreen(
     journeyDate: String,
     onBack: () -> Unit,
     trackingSource: com.ticketreminder.tracking.LiveTrackingSource,
+    catalog: com.ticketreminder.data.CatalogDao,
     modifier: Modifier = Modifier,
 ) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(trainNumber, journeyDate) { mutableStateOf(false) }
+    val canonicalName by androidx.compose.runtime.produceState("", trainNumber) {
+        value = catalog.searchTrains(trainNumber).firstOrNull { it.num == trainNumber }?.name.orEmpty()
+    }
     val context = LocalContext.current
     var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
     var lastRefresh by remember { mutableStateOf(0L) }
@@ -205,7 +210,7 @@ fun EnhancedLiveTrackingScreen(
                 title = {
                     Column {
                         Text(
-                            text = trainName,
+                            text = if (trainName == "Train $trainNumber") canonicalName.ifBlank { trainName } else trainName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -325,7 +330,8 @@ fun EnhancedLiveTrackingScreen(
             }
 
             is TrackingResult.Success -> {
-                val position = result.position
+                val position = result.stopSummary(expanded)
+                val visibleStations = remember(result.stations, expanded) { result.stations.visibleStations(expanded) }
 
                 LazyColumn(
                     modifier = Modifier
@@ -357,6 +363,8 @@ fun EnhancedLiveTrackingScreen(
                                 LiveTrackingMap(
                                     stations = result.stations,
                                     currentPosition = position,
+                                    trainName = canonicalName.ifBlank { trainName },
+                                    showAllStations = expanded,
                                     deviceLocation = deviceLocation,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -399,37 +407,13 @@ fun EnhancedLiveTrackingScreen(
                     }
 
                     item(key = "timeline-header") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Station Timeline",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                Text(
-                                    text = "${result.stations.size} stations",
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        StationStopsHeader(result.stations, expanded) { expanded = !expanded }
                     }
-
-                    // Station timeline
-                    items(
-                        items = result.stations,
-                        key = { it.code.ifBlank { it.name } },
-                    ) { station ->
+                    items(visibleStations, key = { "station-${it.index}" }) { (_, station) ->
                         StationTimelineRow(
                             station = station,
+                            nextStop = station.status == StationStatus.UPCOMING &&
+                                station.code.isNotBlank() && station.code == position.nextStationCode,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -507,7 +491,7 @@ private fun MapLegend(modifier: Modifier = Modifier) {
             LegendDot("Passed", Color(0xFF22C55E))
             LegendDot("Current", Color(0xFF38BDF8))
             LegendDot("Upcoming", Color(0xFF94A3B8))
-            LegendDot("Train", Color(0xFFF97316))
+            LegendDot("Next stop", Color(0xFFFFBA66))
         }
     }
 }
@@ -672,7 +656,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                             tint = MaterialTheme.colorScheme.tertiary,
                         )
                         Text(
-                            text = "Next",
+                            text = "Next stop",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -785,12 +769,25 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
 @Composable
 private fun StationTimelineRow(
     station: TrackingStation,
+    nextStop: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (!station.isHalt) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(horizontal = 9.dp).size(6.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+            Text(
+                "${station.name} (${station.code})  ·  Pass-through",
+                Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    val highlighted = station.status == StationStatus.CURRENT || nextStop
     val statusColor = when (station.status) {
         StationStatus.PASSED -> OnTimeGreen
         StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
-        StationStatus.UPCOMING -> if (station.delayMinutes > 0) DelayAmber else MaterialTheme.colorScheme.outline
+        StationStatus.UPCOMING -> if (nextStop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
         StationStatus.SKIPPED -> MaterialTheme.colorScheme.outlineVariant
     }
 
@@ -807,7 +804,7 @@ private fun StationTimelineRow(
             // Dot
             Box(
                 modifier = Modifier
-                    .size(if (station.status == StationStatus.CURRENT) 14.dp else 10.dp)
+                    .size(if (highlighted) 16.dp else 12.dp)
                     .clip(CircleShape)
                     .background(statusColor),
             )
@@ -828,14 +825,13 @@ private fun StationTimelineRow(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (station.status == StationStatus.CURRENT)
+                containerColor = if (highlighted)
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                 else MaterialTheme.colorScheme.surfaceContainerLow,
             ),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                if (station.status == StationStatus.CURRENT)
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                if (highlighted) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
             ),
         ) {
@@ -850,18 +846,11 @@ private fun StationTimelineRow(
                         Text(
                             text = "${station.name} (${station.code})",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (station.status == StationStatus.CURRENT) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (!station.isHalt) {
-                            Text(
-                                text = "Pass-through",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
 
                     val arr = station.actualArrival ?: station.scheduledArrival
@@ -870,17 +859,13 @@ private fun StationTimelineRow(
 
                     Text(
                         text = buildString {
-                            if (!station.isHalt && arr == null && dep == null) {
-                                append("No scheduled stop")
-                            } else {
-                                arr?.let { append("Arr ${"%02d:%02d".format(it.hour, it.minute)}") }
-                                dep?.let {
-                                    if (arr != null) append("  •  ")
-                                    append("Dep ${"%02d:%02d".format(it.hour, it.minute)}")
-                                }
-                                if (arr == null && dep == null) append("Timing not available")
-                                if (hasActual) append(" (actual)")
+                            arr?.let { append("Arr ${"%02d:%02d".format(it.hour, it.minute)}") }
+                            dep?.let {
+                                if (arr != null) append("  •  ")
+                                append("Dep ${"%02d:%02d".format(it.hour, it.minute)}")
                             }
+                            if (arr == null && dep == null) append("Timing not available")
+                            if (hasActual) append(" (actual)")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -912,7 +897,7 @@ private fun StationTimelineRow(
                         text = when (station.status) {
                             StationStatus.PASSED -> "Passed"
                             StationStatus.CURRENT -> "Current"
-                            StationStatus.UPCOMING -> if (station.delayMinutes > 0) "+${station.delayMinutes}" else "On time"
+                            StationStatus.UPCOMING -> if (nextStop) "Next stop" else "Upcoming"
                             StationStatus.SKIPPED -> "Skipped"
                         },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -921,7 +906,7 @@ private fun StationTimelineRow(
                         color = when (station.status) {
                             StationStatus.PASSED -> OnTimeGreen
                             StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
-                            StationStatus.UPCOMING -> if (station.delayMinutes > 0) DelayAmber else OnTimeGreen
+                            StationStatus.UPCOMING -> MaterialTheme.colorScheme.onSurface
                             StationStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )

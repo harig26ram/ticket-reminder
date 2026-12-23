@@ -76,6 +76,8 @@ fun LiveTrackingMap(
     modifier: Modifier = Modifier,
     fitPadding: Int = 56,
     deviceLocation: DeviceLocation? = null,
+    trainName: String = "",
+    showAllStations: Boolean = false,
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -106,10 +108,25 @@ fun LiveTrackingMap(
 
     val activeMap = map
     val activeStyle = style
-    LaunchedEffect(activeMap, activeStyle, stations, currentPosition, deviceLocation) {
+    val livery = remember(trainName) { trainLivery(trainName) }
+    DisposableEffect(activeMap, activeStyle, livery) {
+        if (activeMap == null || activeStyle == null) return@DisposableEffect onDispose {}
+        var previousTilt = -1
+        fun renderModel() {
+            val tilt = activeMap.cameraPosition.tilt.toInt()
+            if (tilt == previousTilt || !activeStyle.isFullyLoaded) return
+            previousTilt = tilt
+            activeStyle.addImage("train-model", trainModel(livery, tilt.toDouble()))
+        }
+        renderModel()
+        val listener = MapLibreMap.OnCameraIdleListener { renderModel() }
+        activeMap.addOnCameraIdleListener(listener)
+        onDispose { activeMap.removeOnCameraIdleListener(listener) }
+    }
+    LaunchedEffect(activeMap, activeStyle, stations, currentPosition, deviceLocation, showAllStations) {
         if (activeMap == null || activeStyle == null) return@LaunchedEffect
 
-        applyTrackingStyle(activeStyle, stations, currentPosition, deviceLocation)
+        applyTrackingStyle(activeStyle, stations, currentPosition, deviceLocation, showAllStations)
 
         val fitKey = buildString {
             append(currentPosition?.trainNumber.orEmpty())
@@ -195,16 +212,6 @@ private fun ensureTrackingLayers(style: Style) {
             ),
         )
     }
-    if (style.getLayer("tracking-train-marker") == null) {
-        style.addLayer(
-            CircleLayer("tracking-train-marker", SRC_TRAIN).withProperties(
-                PropertyFactory.circleRadius(8f),
-                PropertyFactory.circleColor(COLOR_TRAIN),
-                PropertyFactory.circleStrokeWidth(2.5f),
-                PropertyFactory.circleStrokeColor("#FFFFFF"),
-            ),
-        )
-    }
     if (style.getLayer("tracking-device-halo") == null) {
         style.addLayer(
             CircleLayer("tracking-device-halo", SRC_DEVICE).withProperties(
@@ -224,13 +231,24 @@ private fun ensureTrackingLayers(style: Style) {
             ),
         )
     }
+    if (style.getLayer("tracking-train-marker") == null) {
+        style.addLayer(
+            SymbolLayer("tracking-train-marker", SRC_TRAIN).withProperties(
+                PropertyFactory.iconImage("train-model"),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconOffset(arrayOf(0f, -13f)),
+            ),
+        )
+    }
 }
 
 private fun applyTrackingStyle(
     style: Style,
     stations: List<TrackingStation>,
     position: LiveTrainPosition?,
-    deviceLocation: DeviceLocation? = null,
+    deviceLocation: DeviceLocation?,
+    showAllStations: Boolean,
 ) {
     // Route line through stations with usable coordinates.
     val routeFeatures = mutableListOf<Feature>()
@@ -248,11 +266,16 @@ private fun applyTrackingStyle(
     // Station dots colored / sized by status.
     val stationFeatures = stations.mapNotNull { station ->
         if (!hasMapCoordinate(station.lat, station.lng)) return@mapNotNull null
-        val (color, radius) = when (station.status) {
-            StationStatus.PASSED -> COLOR_PASSED to 4.5f
-            StationStatus.CURRENT -> COLOR_CURRENT_STATION to 7f
-            StationStatus.UPCOMING -> COLOR_UPCOMING to 4f
-            StationStatus.SKIPPED -> COLOR_SKIPPED to 3.5f
+        if (!station.isHalt && !showAllStations) return@mapNotNull null
+        val (color, radius) = when {
+            !station.isHalt -> COLOR_SKIPPED to 2.5f
+            station.status == StationStatus.UPCOMING && station.code == position?.nextStationCode -> "#FFBA66" to 8f
+            else -> when (station.status) {
+                StationStatus.PASSED -> COLOR_PASSED to 5.5f
+                StationStatus.CURRENT -> COLOR_CURRENT_STATION to 7f
+                StationStatus.UPCOMING -> COLOR_UPCOMING to 5f
+                StationStatus.SKIPPED -> COLOR_SKIPPED to 3.5f
+            }
         }
         pointFeature(
             lat = station.lat,
@@ -277,7 +300,7 @@ private fun applyTrackingStyle(
             ?: (position.currentLat to position.currentLng)
                 .takeIf { hasMapCoordinate(position.currentLat, position.currentLng) }
         val currentLabel = currentStation?.name ?: position.currentStationName
-        if (currentCoord != null && currentLabel.isNotBlank()) {
+        if (currentCoord != null && currentLabel.isNotBlank() && (showAllStations || currentStation?.isHalt != false)) {
             labelFeatures += pointFeature(
                 currentCoord.first,
                 currentCoord.second,
@@ -286,10 +309,10 @@ private fun applyTrackingStyle(
         }
 
         val nextStation = stations.firstOrNull {
-            it.code.equals(position.nextStationCode, ignoreCase = true)
+            it.status == StationStatus.UPCOMING && it.code.equals(position.nextStationCode, ignoreCase = true)
         }
         val nextLabel = nextStation?.name ?: position.nextStationName
-        if (nextStation != null && hasMapCoordinate(nextStation.lat, nextStation.lng) && nextLabel.isNotBlank()) {
+        if (nextStation != null && (showAllStations || nextStation.isHalt) && hasMapCoordinate(nextStation.lat, nextStation.lng) && nextLabel.isNotBlank()) {
             labelFeatures += pointFeature(
                 nextStation.lat,
                 nextStation.lng,

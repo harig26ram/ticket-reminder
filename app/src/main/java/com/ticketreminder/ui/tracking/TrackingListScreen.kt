@@ -31,6 +31,7 @@ fun TrackingListScreen(
     routes: List<Route>,
     trips: List<Trip>,
     recentTrains: List<String> = emptyList(),
+    onOpenRadar: () -> Unit,
     onTrackTrip: (Long) -> Unit,
     onTrackTrain: (trainNumber: String, journeyDate: String) -> Unit,
     onAddTrip: () -> Unit,
@@ -55,12 +56,25 @@ fun TrackingListScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Live status from RailRadar (primary) with NTES fallback",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+        item {
+            Card(
+                onClick = onOpenRadar, modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Row(
+                    Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(Icons.Filled.Radar, null, Modifier.size(36.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Train radar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Explore trains across India", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.Filled.ChevronRight, null)
+                }
+            }
         }
 
         // Quick track card

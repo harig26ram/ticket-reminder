@@ -144,6 +144,7 @@ class NtesTrackingSource(
                         actualDeparture = null,
                         delayMinutes = delayMin,
                         status = status,
+                        isHalt = stationJson.optBoolean("isHalt", stationJson.optInt("isHalt", 1) != 0),
                     )
                 )
             }

@@ -106,9 +106,9 @@ class RailRadarTrackingSource(
             return TrackingResult.NoData
         }
 
-        val currentLocation = data["currentLocation"]?.jsonObject
-        val nextHalt = data["nextHalt"]?.jsonObject
-        val previousHalt = data["previousHalt"]?.jsonObject
+        val currentLocation = data["currentLocation"] as? JsonObject
+        val nextHalt = data["nextHalt"] as? JsonObject
+        val previousHalt = data["previousHalt"] as? JsonObject
 
         val currentCode = currentLocation?.string("stationCode")
             ?: stations.firstOrNull { it.status == StationStatus.CURRENT }?.code
@@ -123,10 +123,10 @@ class RailRadarTrackingSource(
             ?: ""
 
         val nextCode = nextHalt?.string("stationCode")
-            ?: stations.firstOrNull { it.status == StationStatus.UPCOMING }?.code
+            ?: stations.firstOrNull { it.isHalt && it.status == StationStatus.UPCOMING }?.code
             ?: ""
         val nextName = nextHalt?.string("stationName")
-            ?: stations.firstOrNull { it.status == StationStatus.UPCOMING }?.name
+            ?: stations.firstOrNull { it.isHalt && it.status == StationStatus.UPCOMING }?.name
             ?: ""
 
         val currentStationFromTimeline = stations.firstOrNull { it.code == currentCode && currentCode.isNotBlank() }
@@ -208,7 +208,7 @@ class RailRadarTrackingSource(
             else -> StationStatus.UPCOMING
         }
 
-        val isHalt = obj.bool("isHalt") ?: obj.bool("halt") ?: true
+        val isHalt = obj.bool("isHalt") ?: obj.bool("halt") ?: obj.int("isHalt")?.let { it != 0 } ?: true
 
         val delayMinutes = obj.int("delayDeparture")
             ?: obj.int("delayArrival")

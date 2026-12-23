@@ -300,6 +300,7 @@ fun AppNavHost(
                     routes = routes,
                     trips = trips,
                     recentTrains = recentTrains,
+                    onOpenRadar = { navController.navigate("trainRadar") },
                     onTrackTrip = { tripId ->
                         navController.navigate("liveTracking/$tripId")
                     },
@@ -317,6 +318,17 @@ fun AppNavHost(
             // ============================================
             // Other Routes (no bottom nav)
             // ============================================
+
+            composable("trainRadar") {
+                com.ticketreminder.ui.tracking.TrainRadarScreen(
+                    client = container.httpClient,
+                    catalog = catalogDao,
+                    onBack = { navController.popBackStack() },
+                    onTrack = { train ->
+                        navController.navigate("liveTrackingTrain?trainNumber=${train.number}&journeyDate=${train.originDate}")
+                    },
+                )
+            }
 
             // routeEditor?routeId={id} — create or edit a route
             composable(
@@ -412,6 +424,7 @@ fun AppNavHost(
                         journeyDate = t.journeyDate.toString(),
                         onBack = { navController.popBackStack() },
                         trackingSource = container.trackingSource,
+                        catalog = catalogDao,
                     )
                 } else {
                     // Loading
@@ -430,7 +443,7 @@ fun AppNavHost(
                 arguments = listOf(
                     androidx.navigation.navArgument("trainNumber") { type = NavType.StringType; defaultValue = "" },
                     androidx.navigation.navArgument("journeyDate") { type = NavType.StringType; defaultValue = "" },
-                    androidx.navigation.navArgument("trainName") { type = NavType.StringType; defaultValue = "Train" },
+                    androidx.navigation.navArgument("trainName") { type = NavType.StringType; defaultValue = "" },
                 ),
             ) { backStackEntry ->
                 val trainNumber = backStackEntry.arguments?.getString("trainNumber").orEmpty()
@@ -448,6 +461,7 @@ fun AppNavHost(
                         journeyDate = journeyDate,
                         onBack = { navController.popBackStack() },
                         trackingSource = container.trackingSource,
+                        catalog = catalogDao,
                     )
                 }
             }
