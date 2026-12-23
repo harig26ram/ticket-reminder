@@ -258,13 +258,16 @@ fun TripDetailScreen(
                     timeOnlyFormatter = timeOnlyFormatter,
                     onOpenIrctc = { openIrctc(context, reminder.deepLink) },
                     clock = clock,
+                    modifier = Modifier.animateItem(),
                 )
             }
 
             // Journey summary card at the bottom
             item {
-                currentRoute?.let { r ->
-                    JourneySummaryCard(route = r)
+                Box(modifier = Modifier.animateItem()) {
+                    currentRoute?.let { r ->
+                        JourneySummaryCard(route = r)
+                    }
                 }
             }
 
@@ -274,7 +277,8 @@ fun TripDetailScreen(
                     onClick = onTrack,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 8.dp)
+                        .animateItem(),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -302,6 +306,7 @@ fun TripDetailCard(
     timeOnlyFormatter: DateTimeFormatter,
     onOpenIrctc: () -> Unit,
     clock: Clock,
+    modifier: Modifier = Modifier,
 ) {
     val isPast = reminder.fireAt < clock.now
     val isFired = reminder.state == AlertState.FIRED
@@ -309,7 +314,7 @@ fun TripDetailCard(
     val isDimmed = isFired || isSkipped
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = if (isDimmed) {
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),

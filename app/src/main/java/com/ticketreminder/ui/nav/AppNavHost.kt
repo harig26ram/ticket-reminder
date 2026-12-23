@@ -29,7 +29,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -54,6 +63,8 @@ import com.ticketreminder.ui.routes.HomeMapScreen
 import com.ticketreminder.ui.stations.StationExplorerScreen
 import com.ticketreminder.ui.stations.Station3DView
 import com.ticketreminder.ui.settings.SettingsScreen
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.EnhancedLiveTrackingScreen
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
@@ -62,6 +73,37 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+/**
+ * Screen transitions — defined once, driven by the Motion.kt tokens.
+ *
+ * Push: the incoming screen slides in ¼-width from the right while both screens
+ * crossfade; pop mirrors it. Bottom tabs override these with a plain crossfade
+ * so the NavigationBar indicator morph is the only motion (Material 3 guidance).
+ * NavHost applies these to predictive back automatically (navigation-compose 2.9).
+ */
+private val pushEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    fadeIn(tween(MotionMedium, easing = MotionEasing)) +
+        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 4 }
+}
+private val pushExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    fadeOut(tween(MotionMedium, easing = MotionEasing)) +
+        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 4 }
+}
+private val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    fadeIn(tween(MotionMedium, easing = MotionEasing)) +
+        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 4 }
+}
+private val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    fadeOut(tween(MotionMedium, easing = MotionEasing)) +
+        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 4 }
+}
+private val tabEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+    fadeIn(tween(MotionMedium, easing = MotionEasing))
+}
+private val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    fadeOut(tween(MotionMedium, easing = MotionEasing))
+}
 
 /**
  * AppNavHost — Navigation host with all routes registered:
@@ -79,7 +121,7 @@ import kotlinx.coroutines.launch
  * - settings
  * - onboarding
  *
- * Predictive back: uses NavHost defaults (no opt-out).
+ * Predictive back: handled by NavHost (transitions above are predictive-back aware).
  * First launch → onboarding (via prefs "onboarding_done" flag); after done → home_map.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,14 +179,24 @@ fun AppNavHost(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = pushEnter,
+            exitTransition = pushExit,
+            popEnterTransition = popEnter,
+            popExitTransition = popExit,
         ) {
             // ============================================
             // Bottom Nav Tabs
             // ============================================
 
             // home_map - map-centric home screen (start destination)
-            composable("home_map") {
+            composable(
+                route = "home_map",
+                enterTransition = tabEnter,
+                exitTransition = tabExit,
+                popEnterTransition = tabEnter,
+                popExitTransition = tabExit,
+            ) {
                 HomeMapScreen(
                     routes = routes,
                     catalogDao = catalogDao,
@@ -165,7 +217,13 @@ fun AppNavHost(
             }
 
             // home_list — route list home screen
-            composable("home_list") {
+            composable(
+                route = "home_list",
+                enterTransition = tabEnter,
+                exitTransition = tabExit,
+                popEnterTransition = tabEnter,
+                popExitTransition = tabExit,
+            ) {
                 // TODO: Phase 2 — HomeListScreen (enhanced RoutesScreen)
                 RoutesScreen(
                     routes = routes,
@@ -185,7 +243,13 @@ fun AppNavHost(
             }
 
             // stations - station explorer screen
-            composable("stations") {
+            composable(
+                route = "stations",
+                enterTransition = tabEnter,
+                exitTransition = tabExit,
+                popEnterTransition = tabEnter,
+                popExitTransition = tabExit,
+            ) {
                 StationExplorerScreen(
                     catalogDao = catalogDao,
                     onStationClick = { station ->
@@ -219,7 +283,13 @@ fun AppNavHost(
             }
 
             // tracking - enhanced live tracking screen
-            composable("tracking") {
+            composable(
+                route = "tracking",
+                enterTransition = tabEnter,
+                exitTransition = tabExit,
+                popEnterTransition = tabEnter,
+                popExitTransition = tabExit,
+            ) {
                 // Observe trips
                 val trips by appDao.observeTrips().collectAsStateWithLifecycle(initialValue = emptyList())
                 val recentTrains = remember {
