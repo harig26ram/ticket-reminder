@@ -1,36 +1,29 @@
 package com.ticketreminder.ui.theme
 
-import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
 /**
  * Ticket Reminder — Material Design 3 Theme System
  *
  * 4 switchable color schemes:
- * 1. Midnight Indigo — polished dark (default)
+ * 1. Midnight Railway — navy and amber (default)
  * 2. Railway Saffron — Indian Railways inspired
  * 3. Arctic Light — clean light theme
  * 4. Neon Transit — bold dark with green accent
  *
- * - On Android 12+ (API 31+): uses dynamic color schemes with BrandSeed as the seed.
- * - On older Android: uses the selected color scheme.
- * - Respects system theme via isSystemInDarkTheme.
+ * - Midnight Railway follows the selected light/dark mode.
  */
 
 // Theme enum
 enum class ThemeOption(val id: String, val displayName: String) {
-    MIDNIGHT("midnight", "Midnight Indigo"),
+    MIDNIGHT("midnight", "Midnight Railway"),
     SAFFRON("saffron", "Railway Saffron"),
     ARCTIC("arctic", "Arctic Light"),
     NEON("neon", "Neon Transit")
@@ -39,33 +32,30 @@ enum class ThemeOption(val id: String, val displayName: String) {
 // CompositionLocal for current theme
 val LocalThemeOption = compositionLocalOf { ThemeOption.MIDNIGHT }
 
-// Brand seed for dynamic color (Android 12+)
-private val BrandSeed = Color(0xFF6366F1)
-
 // ============================================
 // 1. Midnight Indigo — polished dark
 // ============================================
 private val MidnightDarkScheme = darkColorScheme(
-    primary = Color(0xFF6366F1),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF1E1B4B),
-    onPrimaryContainer = Color(0xFFC7D2FE),
-    secondary = Color(0xFF818CF8),
+    primary = Color(0xFFFFBA66),
+    onPrimary = Color(0xFF422500),
+    primaryContainer = Color(0xFF503315),
+    onPrimaryContainer = Color(0xFFFFDDB5),
+    secondary = Color(0xFF90B9DE),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF1E1B4B),
-    onSecondaryContainer = Color(0xFFC7D2FE),
+    secondaryContainer = Color(0xFF233C54),
+    onSecondaryContainer = Color(0xFFCDE5FF),
     tertiary = Color(0xFF22C55E),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFF052E16),
     onTertiaryContainer = Color(0xFFBBF7D0),
-    background = Color(0xFF101014),
+    background = Color(0xFF0D1724),
     onBackground = Color(0xFFECECF0),
-    surface = Color(0xFF16161B),
+    surface = Color(0xFF142233),
     onSurface = Color(0xFFECECF0),
-    surfaceVariant = Color(0xFF1C1C22),
+    surfaceVariant = Color(0xFF203247),
     onSurfaceVariant = Color(0xFF9898A0),
-    outline = Color(0xFF2A2A32),
-    outlineVariant = Color(0xFF35353E),
+    outline = Color(0xFF465A70),
+    outlineVariant = Color(0xFF304257),
     error = Color(0xFFEF4444),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFF2D1515),
@@ -171,19 +161,31 @@ enum class ThemeMode(val id: String, val displayName: String) {
 // Get color scheme for theme option
 @Composable
 fun getThemeScheme(themeOption: ThemeOption, darkTheme: Boolean): androidx.compose.material3.ColorScheme {
-    val context = LocalContext.current
-
     return when (themeOption) {
-        ThemeOption.MIDNIGHT -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                if (darkTheme) MidnightDarkScheme else ArcticLightScheme
-            }
-        }
-        ThemeOption.SAFFRON -> SaffronDarkScheme
-        ThemeOption.ARCTIC -> ArcticLightScheme
-        ThemeOption.NEON -> NeonDarkScheme
+        ThemeOption.MIDNIGHT -> if (darkTheme) MidnightDarkScheme else ArcticLightScheme.copy(
+            primary = Color(0xFF875000),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFFDDB5),
+            onPrimaryContainer = Color(0xFF422500),
+            background = Color(0xFFF4F6F9),
+            surface = Color(0xFFFAFBFD),
+        )
+        ThemeOption.SAFFRON -> if (darkTheme) SaffronDarkScheme else ArcticLightScheme.copy(
+            primary = Color(0xFF854A00),
+            primaryContainer = Color(0xFFFFDDB5),
+            onPrimaryContainer = Color(0xFF422500),
+        )
+        ThemeOption.ARCTIC -> if (darkTheme) MidnightDarkScheme.copy(
+            primary = Color(0xFFA5B4FC),
+            onPrimary = Color(0xFF172554),
+            primaryContainer = Color(0xFF1E1B4B),
+            onPrimaryContainer = Color(0xFFC7D2FE),
+        ) else ArcticLightScheme
+        ThemeOption.NEON -> if (darkTheme) NeonDarkScheme else ArcticLightScheme.copy(
+            primary = Color(0xFF006D3B),
+            primaryContainer = Color(0xFF9FF5BA),
+            onPrimaryContainer = Color(0xFF00210F),
+        )
     }
 }
 
@@ -199,17 +201,7 @@ fun AppTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val colorScheme = when (themeMode) {
-        ThemeMode.LIGHT -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicLightColorScheme(LocalContext.current)
-            else ArcticLightScheme
-        }
-        ThemeMode.DARK -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(LocalContext.current)
-            else MidnightDarkScheme
-        }
-        ThemeMode.SYSTEM -> getThemeScheme(themeOption, darkTheme)
-    }
+    val colorScheme = getThemeScheme(themeOption, darkTheme)
 
     CompositionLocalProvider(LocalThemeOption provides themeOption) {
         MaterialTheme(

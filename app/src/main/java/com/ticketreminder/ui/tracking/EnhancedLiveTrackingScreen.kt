@@ -442,7 +442,7 @@ fun EnhancedLiveTrackingScreen(
                                 .format(position.lastUpdated)
                             "Last updated: $t IST • Source: ${result.sourceName}"
                         } else {
-                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastRefresh))} • Source: ${result.sourceName}"
+                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", androidx.compose.ui.platform.LocalLocale.current.platformLocale).format(java.util.Date(lastRefresh))} • Source: ${result.sourceName}"
                         }
                         Text(
                             text = updatedText,
