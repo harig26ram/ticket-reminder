@@ -85,8 +85,9 @@ android {
 
     testOptions {
         unitTests {
-            // Robolectric needs the merged manifest (incl. ui-test-manifest's
-            // ComponentActivity) so createComposeRule() can resolve its activity.
+            // Robolectric needs the merged manifest + resources so
+            // createComposeRule() can resolve its activity (debug only —
+            // see the testReleaseUnitTest filter below).
             isIncludeAndroidResources = true
         }
     }
@@ -106,6 +107,25 @@ kotlin {
 room {
     // Committed schemas/ dir: migration tests (later tasks) read these.
     schemaDirectory("$projectDir/schemas")
+}
+
+// Compose UI tests (createComposeRule) launch androidx.activity.ComponentActivity.
+// Robolectric builds each variant's activity registry from that variant's
+// apk-for-local-test.ap_, which AGP packages from the MAIN merged manifest —
+// ComponentActivity is declared there only in debug (via
+// debugImplementation ui-test-manifest). In release the launch fails with
+// "Unable to resolve activity for Intent ... ComponentActivity", so these
+// classes run against the debug variant only. Pure-logic tests still run in
+// both variants.
+tasks.withType<Test>().configureEach {
+    if (name == "testReleaseUnitTest") {
+        filter {
+            excludeTestsMatching("com.ticketreminder.ui.OnboardingScreenTest")
+            excludeTestsMatching("com.ticketreminder.ui.RoutesScreenBannerTest")
+            excludeTestsMatching("com.ticketreminder.ui.SettingsScreenTest")
+            excludeTestsMatching("com.ticketreminder.ui.detail.TripDetailScreenTest")
+        }
+    }
 }
 
 dependencies {

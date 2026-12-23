@@ -20,13 +20,14 @@ An Android app (Kotlin + Jetpack Compose) that reminds users when IRCTC booking 
 |------|---------|-----------------|
 | Debug build | `.\gradlew.bat assembleDebug` | APK at `app\build\outputs\apk\debug\app-debug.apk` |
 | Release build | `.\gradlew.bat assembleRelease` | APK at `app\build\outputs\apk\release\app-release.apk` (~3 MB, signed if `keystore.properties` exists) |
-| Unit tests | `.\gradlew.bat test` | **65 tests pass** |
+| Unit tests | `.\gradlew.bat test` | **191 tests pass** (103 debug + 88 release), 0 failures |
 | Lint | `.\gradlew.bat lint` | 0 errors, ~48 warnings, ~3 hints (acceptable) |
 
-### Known test state (do not "fix" blindly)
+### Known test state
 
-- **3 Compose UI tests in `TripDetailScreenTest` FAIL** — Robolectric does not execute `Dispatchers.IO` inside `LaunchedEffect`. This is a known, tracked follow-up. Do not refactor production code to make them pass without an explicit task; the fix belongs in the test (test dispatcher or synchronous DAO).
-- Any *new* test failure outside these 3 is a regression you introduced — fix it.
+- **All tests pass**: 191 total (103 debug + 88 release), 0 failures.
+- The 4 Compose UI test classes (`OnboardingScreenTest`, `RoutesScreenBannerTest`, `SettingsScreenTest`, `ui/detail/TripDetailScreenTest`) run against the **debug variant only**. They launch `androidx.activity.ComponentActivity`, which Robolectric can resolve only in the debug sandbox: each variant's activity registry is built from its `apk-for-local-test.ap_`, packaged from the *main* merged manifest, where `ComponentActivity` is declared only in debug (via `debugImplementation` of `ui-test-manifest`). The classes are filtered out of `testReleaseUnitTest` in `app/build.gradle.kts` — pure-logic tests still run in both variants.
+- Any test failure is a regression you introduced — fix it.
 
 ### Release signing
 
@@ -68,7 +69,7 @@ Stack: Compose BOM 2026.06.01, Navigation Compose, Room (KSP), WorkManager, Glan
 - **Simplicity first.** No speculative abstractions, no features beyond what was asked.
 - **TDD for `core/` and `data/` logic**: write a failing test in `app/src/test/`, watch it fail, implement, watch it pass.
 - **Verification before claiming done** — all three must be run and their output quoted:
-  1. `.\gradlew.bat test` (expect only the 3 known `TripDetailScreenTest` failures)
+  1. `.\gradlew.bat test` (expect 0 failures — 191 tests)
   2. `.\gradlew.bat lint` (expect 0 errors)
   3. `.\gradlew.bat assembleDebug` (expect APK path)
 - **Commit discipline**: conventional commits (`feat:`, `fix:`, `chore:`), one logical change per commit. Version bumps are `chore: bump version to X.Y.Z`.

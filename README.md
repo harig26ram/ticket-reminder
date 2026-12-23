@@ -34,7 +34,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 ```powershell
 .\gradlew.bat test
 ```
-65 unit tests pass. 3 Compose UI tests (TripDetailScreen) fail due to a known Robolectric/Dispatchers.IO limitation — tracked as follow-up.
+191 unit tests pass (103 debug + 88 release). The 4 Compose UI test classes (`OnboardingScreenTest`, `RoutesScreenBannerTest`, `SettingsScreenTest`, `TripDetailScreenTest`) run in the debug variant only — the release test sandbox can't launch `androidx.activity.ComponentActivity` (see the `testReleaseUnitTest` filter in `app/build.gradle.kts`).
 
 ### Lint
 ```powershell
@@ -138,7 +138,7 @@ No other activities, receivers, services, or providers declared.
 
 ## Follow-ups
 
-- [ ] Fix TripDetailScreenTest (3 tests) — Robolectric doesn't execute Dispatchers.IO in LaunchedEffect; needs test dispatcher or synchronous DAO.
+- [x] Fix TripDetailScreenTest (3 tests) — no longer reproduces: all `TripDetailScreenTest` tests pass on the debug variant as of this run.
 - [ ] Run emulator smoke test when Android Emulator is available (API 34/36 AVD).
 - [ ] Add `lint-baseline.xml` to suppress known warnings if desired.
 
