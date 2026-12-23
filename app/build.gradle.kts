@@ -38,8 +38,8 @@ android {
         applicationId = "com.ticketreminder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.2.3"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
         buildConfigField("String", "RAILRADAR_API_KEY", "\"${railRadarApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
