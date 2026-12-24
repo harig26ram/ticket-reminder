@@ -42,6 +42,7 @@ class RailRadarFallbackSource(
 
     override suspend fun getSchedule(trainNumber: String): Result<TrainSchedule> = withContext(Dispatchers.IO) {
         runCatching {
+            check(apiKey.isNotBlank()) { "Timetable unavailable. Check your connection and retry." }
             val url = baseUrl.toHttpUrl().newBuilder()
                 .addPathSegment(trainNumber)
                 .addQueryParameter("haltsOnly", "true")

@@ -4,6 +4,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import com.ticketreminder.data.Stop
 import com.ticketreminder.data.TrainSchedule
+import com.ticketreminder.ui.editor.toTimetableRouteInfo
+import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -47,12 +49,48 @@ class ErailSourceTest {
         server.shutdown()
     }
 
+    private val currentRow = "20602~BDNK MAS SF EXP~Bodinayakkanur~BDNK~Mgr Chennai Ctr~MAS~" +
+        "Bodinayakkanur~BDNK~Mgr Chennai Ctr~MAS~20.55~07.55~11.00~1111101~~~~~~~~" +
+        "111001001000000~0~0~1~1~20.55~07.55~12~1111101~First~Last~SUPERFAST~10869~2~0~DATASOURCE_IR"
+
+    @Test fun overnight20602UsesTheMatchingTrainIdAndNextDayArrival() = runBlocking {
+        val other = currentRow.replaceFirst("20602", "20601").replace("10869", "10868")
+        server.enqueue(MockResponse().setBody("~~~~~~2026-12-24~~~^$other^$currentRow"))
+        server.enqueue(MockResponse().setBody(
+            "^1~BDNK~Bodinayakkanur~First~20.55~0~0~1~2~~SR~MDU~~~10.02~77.34~0~0~" +
+                "^12~MAS~Mgr Chennai Ctr~07.55~Last~0~648~2~2~~SR~MAS~~~13.08~80.27~660~660~"
+        ))
+        val info = source.getSchedule("20602").getOrThrow().toTimetableRouteInfo()!!
+        server.takeRequest()
+        assertEquals("10869", server.takeRequest().requestUrl?.queryParameter("Data1"))
+        assertEquals("BDNK", info.fromCode)
+        assertEquals("MAS", info.toCode)
+        assertEquals(LocalTime.of(20, 55), info.departureTime)
+        assertEquals(LocalTime.of(7, 55), info.arrivalTime)
+        assertEquals(1, info.arrivalDayOffset)
+        assertEquals(660, info.durationMinutes)
+    }
+
+    @Test fun rejectsZeroIdBeforeRequestingARoute() = runBlocking {
+        server.enqueue(MockResponse().setBody(currentRow.replace("10869", "0")))
+        server.enqueue(MockResponse().setResponseCode(400))
+        assertTrue(source.getSchedule("20602").isFailure)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun missingMarkerDoesNotFallBackToAnUnrelatedNumericField() = runBlocking {
+        server.enqueue(MockResponse().setBody(currentRow.replace("~0~DATASOURCE_IR", "~42~unknown")))
+        server.enqueue(MockResponse().setResponseCode(400))
+        assertTrue(source.getSchedule("20602").isFailure)
+        assertEquals(1, server.requestCount)
+    }
+
     // --- Fixture A: valid TRAINROUTE response for 12009 (captured live 2026-11-14) ---
     // getTrains.aspx returns trainId=1450; TRAINROUTE returns 9 stops with arrMin/depMin/dayOffset/haltMin/distance.
     // Parser uses Railly's TR field indices: code=1, name=2, distance=6, platform=8, lat=14, lng=15, arrMin=16, depMin=17.
     @Test
     fun getSchedule_validResponse_returnsTrainScheduleWithStops() = runBlocking {
-        // Enqueue getTrains.aspx response (trainId = 1450 at T.trainId=33)
+        // Older layout with two extra columns before the ID.
         server.enqueue(MockResponse()
             .setResponseCode(200)
             .setBody("""~~~~~~2026-11-14-19-33-47~~~^12009~ADI SHATABDI EXP~Mumbai Central~MMCT~Ahmedabad Jn~ADI~Mumbai Central~MMCT~Ahmedabad Jn~ADI~06.20~12.40~06.20~1111110~~~~~~~~~~000100000111000~0~0~1~1~06.20~12.40~9~1111110~First~Last~SHATABDI~1450~1~0~DATASOURCE_IR~2026-11-14~2031-11-14~491~78~SHATABDI:491:,,,,,:,,,,,:,,,,,:1115,1115,0,0,0,1470:,,,,,:,,,,,:,,,,,:,,,,,:2405,0,0,525,0,3330:2105,2105,0,460,0,2565:0,0,0,0,0,0:,,,,,:,,,,,:,,,,,:,,,,,~0~0~~~60~1~~~~Shatabdi~~~1~WR~~~~BG~12009,12010~~~011000000100~,,En:EV,EV2,EV:LPR,LPR,LPR:C,C1,CC:C,C2,CC:C,C3,CC:C,C4,CC:C,C5,CC:C,C6,CC:C,C7,CC:C,C8,CC:C,C9,CC:C,C10,CC:C,C11,CC:C,C12,CC:C,C13,CC:C,C14,CC:K,K1,EA:E,E1,EC:E,E2,EC:E,E3,EC:LPR,LPR,LPR:EV,EV1,EV:\\~0~1~~Mumbai Central Ahmedabad Jn SHATABDI EXPRESS~~~~~1~""".trimMargin()))
@@ -65,6 +103,8 @@ class ErailSourceTest {
         val result = source.getSchedule("12009")
 
         assertTrue("Expected success, got ${result.exceptionOrNull()?.message}", result.isSuccess)
+        server.takeRequest()
+        assertEquals("1450", server.takeRequest().requestUrl?.queryParameter("Data1"))
         val schedule = result.getOrThrow()
         assertEquals("12009", schedule.trainNumber)
         assertTrue("Expected ≥1 stop, got ${schedule.stops.size}", schedule.stops.size >= 1)

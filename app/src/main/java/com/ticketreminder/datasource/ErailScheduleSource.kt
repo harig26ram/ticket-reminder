@@ -19,8 +19,7 @@ import kotlin.math.max
  *
  * Two-step flow (mirrors Railly's parser):
  * 1. GET https://erail.in/rail/getTrains.aspx?TrainNo={num}&DataSource=0&Language=0&Cache=true
- *    → extract trainId from field index 35 (T.trainId in Railly's docs says 33,
- *      but the live response has two extra fields)
+ *    → match the train number and read its internal ID relative to the data source marker
  * 2. GET https://erail.in/data.aspx?Action=TRAINROUTE&Password=2012&Data1={trainId}&Data2=0&Cache=true
  *    → parse ^-delimited rows, ~-delimited fields using Railly's TR indices:
  *      code=1, name=2, distance=6, platform=8, lat=14, lng=15, arrMin=16, depMin=17
@@ -36,12 +35,6 @@ class ErailScheduleSource(
 ) : TrainDataSource {
 
     companion object {
-        // Field indices for getTrains.aspx response (T_* in erail's JS).
-        // NOTE: Railly's docs say T.trainId=33, but the live response (captured
-        // 2026-11-14) has two extra fields before trainId → actual index 35
-        // (index 33 holds "Last" in the captured row).
-        private const val T_TRAIN_ID = 35
-
         // Field indices for TRAINROUTE response (TR_* in erail's JS)
         private const val TR_CODE = 1
         private const val TR_NAME = 2
@@ -81,7 +74,7 @@ class ErailScheduleSource(
         return runCatching { throw UnsupportedOperationException("Use BundledCatalogSource for stations") }
     }
 
-    /** Calls getTrains.aspx and extracts the internal trainId (field index 35). */
+    /** Calls getTrains.aspx and extracts the requested train's internal ID. */
     private suspend fun fetchTrainId(trainNumber: String): Int? = withContext(Dispatchers.IO) {
         val url = getTrainsBaseUrl.toHttpUrl().newBuilder()
             .addQueryParameter("TrainNo", trainNumber)
@@ -98,22 +91,19 @@ class ErailScheduleSource(
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@withContext null
             val body = response.body?.string() ?: return@withContext null
-            parseTrainId(body)
+            parseTrainId(body, trainNumber)
         }
     }
 
-    /** Parses getTrains.aspx response (^-rows, ~-fields) and returns trainId from field 35. */
-    private fun parseTrainId(body: String): Int? {
-        // Response is a single ^-delimited row (or multiple, take first matching trainNumber)
-        val rows = body.split("^")
-        for (row in rows) {
+    private fun parseTrainId(body: String, trainNumber: String): Int? {
+        for (row in body.split('^')) {
             val fields = row.split("~")
-            if (fields.size > T_TRAIN_ID) {
-                val idStr = fields[T_TRAIN_ID].trim()
-                if (idStr.matches(Regex("^\\d+$"))) {
-                    return idStr.toIntOrNull()
-                }
-            }
+            if (fields.first().trim() != trainNumber) continue
+            // Optional columns shift the ID between indices 33 and 35. Both layouts
+            // retain the sequence <id>~<flag>~<flag>~DATASOURCE_IR.
+            val marker = fields.indexOfFirst { it.trim().startsWith("DATASOURCE_") }
+            val id = fields.getOrNull(marker - 3)?.trim()?.toIntOrNull() ?: continue
+            if (id > 0) return id
         }
         return null
     }

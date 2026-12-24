@@ -45,6 +45,13 @@ class RailRadarSourceTest {
         server.shutdown()
     }
 
+    @Test fun missingApiKeyDoesNotSendUnauthorizedTimetableRequest() = runBlocking {
+        val noKey = RailRadarFallbackSource(okhttp3.OkHttpClient(), json, server.url("/").toString(), "")
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertTrue(noKey.getSchedule("20602").isFailure)
+        assertEquals(0, server.requestCount)
+    }
+
     // --- Fixture A: valid RailRadar response for 12919 (from API docs) ---
     // Route contains halts with arrival/departure times, day offsets, distance, platform.
     @Test
