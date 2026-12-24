@@ -1,5 +1,9 @@
 package com.ticketreminder.ui.tracking
 
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -26,9 +31,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.ticketreminder.core.IST
 import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.tracking.*
-import java.time.Instant
-import java.time.format.DateTimeFormatter
 import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
@@ -39,11 +46,15 @@ internal fun TrainRadarScreen(
     client: OkHttpClient,
     catalog: CatalogDao,
     onBack: () -> Unit,
-    onTrack: (RadarTrain) -> Unit,
+    onTrack: (String, LocalDate) -> Unit,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
+    val cacheDir = context.cacheDir
+    val feed = remember(client, cacheDir) { RadarFeed(client, cacheDir) }
     var snapshot by remember { mutableStateOf<RadarSnapshot?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<IOException?>(null) }
+    var cached by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var reset by remember { mutableIntStateOf(0) }
@@ -55,26 +66,52 @@ internal fun TrainRadarScreen(
         focus.clearFocus()
         selectedId = id
     }
-    LaunchedEffect(lifecycle, retry) {
+    // A blocked Wi-Fi connection may be replaced by a working mobile connection.
+    if (failure != null && (failure as? RadarException)?.reason != RadarException.Reason.RATE_LIMITED) {
+        DisposableEffect(context) {
+            val manager = context.getSystemService(ConnectivityManager::class.java)
+                ?: return@DisposableEffect onDispose {}
+            var previous = manager.activeNetwork
+            val listener = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (network != previous && !refreshing) retry++
+                    previous = network
+                }
+                override fun onLost(network: Network) {
+                    if (previous == network) previous = null
+                }
+            }
+            manager.registerDefaultNetworkCallback(listener, Handler(Looper.getMainLooper()))
+            onDispose { manager.unregisterNetworkCallback(listener) }
+        }
+    }
+    LaunchedEffect(snapshot?.timestamp) {
+        val report = snapshot ?: return@LaunchedEffect
+        delay(Duration.between(Instant.now(), report.timestamp.plusSeconds(1800)).toMillis())
+        snapshot = null
+        if (failure == null) failure = RadarException(RadarException.Reason.OUTDATED)
+    }
+    LaunchedEffect(lifecycle, feed, retry) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (snapshot == null) {
+                snapshot = feed.cached()
+                cached = snapshot != null
+            }
+            var failures = 0
             while (true) {
                 refreshing = true
                 try {
-                    snapshot = loadRadarSnapshot(client)
+                    snapshot = feed.refresh()
+                    cached = false
                     failure = null
-                } catch (error: RadarException) {
-                    failure = when (error.reason) {
-                        RadarException.Reason.ACCESS_DENIED -> "Loko denied access. Try a different network."
-                        RadarException.Reason.RATE_LIMITED -> "Loko is limiting requests. Try again in a few minutes."
-                        RadarException.Reason.UNAVAILABLE -> "Loko is temporarily unavailable."
-                        RadarException.Reason.INVALID_RESPONSE -> "Loko returned unreadable train data."
-                    }
-                } catch (_: IOException) {
-                    failure = "Can’t reach Loko. Check your connection."
+                    failures = 0
+                } catch (error: IOException) {
+                    failure = error
+                    failures++
                 } finally {
                     refreshing = false
                 }
-                delay(300_000L)
+                delay(radarDelayMs(failure, failures))
             }
         }
     }
@@ -86,7 +123,17 @@ internal fun TrainRadarScreen(
         value = ""
         if (selected != null) value = catalog.searchTrains(selected.number).firstOrNull { it.num == selected.number }?.name.orEmpty()
     }
-    val stale = failure != null || snapshot?.timestamp?.isBefore(Instant.now().minusSeconds(900)) == true
+    val stale = cached || failure != null || snapshot?.timestamp?.isBefore(Instant.now().minusSeconds(900)) == true
+    val problem = failure?.let {
+        when ((it as? RadarException)?.reason) {
+            RadarException.Reason.ACCESS_DENIED -> "Loko denied access. Try mobile data."
+            RadarException.Reason.RATE_LIMITED -> "Loko is limiting requests. Try again later."
+            RadarException.Reason.UNAVAILABLE -> "Loko is down. Retrying automatically."
+            RadarException.Reason.INVALID_RESPONSE -> "Loko returned unreadable train data."
+            RadarException.Reason.OUTDATED -> "No recent update from Loko."
+            null -> "Can’t reach Loko. Retrying automatically."
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         RadarMap(trains, selected, trainLivery(name), reset, ::select, Modifier.fillMaxSize())
         Surface(
@@ -124,7 +171,8 @@ internal fun TrainRadarScreen(
                     )
                     FilterChip(
                         selected = liveOnly, onClick = { liveOnly = !liveOnly; selectedId = null },
-                        label = { Text("Live only") },
+                        label = { Text(if (stale && snapshot != null) "Reported" else "Live only") },
+                        enabled = snapshot != null,
                         leadingIcon = if (liveOnly) ({ Icon(Icons.Filled.Check, null) }) else null,
                     )
                 }
@@ -132,10 +180,20 @@ internal fun TrainRadarScreen(
                 if (stale) {
                     Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            listOfNotNull(if (snapshot != null) "Showing older positions." else null, failure).joinToString(" "),
+                            listOfNotNull(if (snapshot != null) "Last known positions." else null, problem).joinToString(" "),
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         )
                         TextButton(enabled = !refreshing, onClick = { retry++ }) { Text("Retry") }
+                    }
+                    if (failure != null && query.length in 4..6) {
+                        val today = LocalDate.now(IST)
+                        FilledTonalButton(
+                            onClick = { onTrack(query, today) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Track $query · $today") }
+                    } else if (failure != null && snapshot == null) {
+                        Text("Enter a train number to try individual tracking.", Modifier.padding(10.dp),
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -194,7 +252,7 @@ internal fun TrainRadarScreen(
                                 "   ·   " + radarTime.format(train.observed ?: snapshot?.timestamp),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(onClick = { onTrack(train) }, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { onTrack(train.number, train.originDate) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Track journey · ${train.originDate}")
                         }
                     }

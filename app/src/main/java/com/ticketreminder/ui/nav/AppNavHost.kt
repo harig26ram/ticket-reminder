@@ -326,8 +326,8 @@ fun AppNavHost(
                     client = container.httpClient,
                     catalog = catalogDao,
                     onBack = { navController.popBackStack() },
-                    onTrack = { train ->
-                        navController.navigate("liveTrackingTrain?trainNumber=${train.number}&journeyDate=${train.originDate}")
+                    onTrack = { number, date ->
+                        navController.navigate("liveTrackingTrain?trainNumber=$number&journeyDate=$date")
                     },
                 )
             }

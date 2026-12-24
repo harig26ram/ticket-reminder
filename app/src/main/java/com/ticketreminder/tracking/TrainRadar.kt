@@ -32,7 +32,7 @@ internal data class RadarSnapshot(val timestamp: Instant, val trains: List<Radar
 
 internal class RadarException(val reason: Reason, cause: Throwable? = null) :
     IOException(reason.name, cause) {
-    enum class Reason { ACCESS_DENIED, RATE_LIMITED, UNAVAILABLE, INVALID_RESPONSE }
+    enum class Reason { ACCESS_DENIED, RATE_LIMITED, UNAVAILABLE, INVALID_RESPONSE, OUTDATED }
 }
 
 // Loko documents the compact row order at https://loko.devh.in/docs (Live train map).
@@ -68,7 +68,10 @@ internal fun parseRadarSnapshot(body: String): RadarSnapshot {
     return RadarSnapshot(timestamp, trains)
 }
 
-internal suspend fun loadRadarSnapshot(client: OkHttpClient): RadarSnapshot = withContext(Dispatchers.IO) {
+internal suspend fun loadRadarSnapshot(
+    client: OkHttpClient,
+    onParsed: (RadarSnapshot, String) -> Unit = { _, _ -> },
+): RadarSnapshot = withContext(Dispatchers.IO) {
     val request = Request.Builder()
         .url("https://lokox.devh.in/api/v1/live/map")
         .header("Origin", "https://harig26ram.github.io")
@@ -84,10 +87,12 @@ internal suspend fun loadRadarSnapshot(client: OkHttpClient): RadarSnapshot = wi
         val body = response.body?.string().orEmpty()
         // Loko can also decline a request with plain text and HTTP 200.
         if (body.trim() == "Have a nice day!") throw RadarException(RadarException.Reason.ACCESS_DENIED)
-        try {
+        val snapshot = try {
             parseRadarSnapshot(body)
         } catch (invalid: RuntimeException) {
             throw RadarException(RadarException.Reason.INVALID_RESPONSE, invalid)
         }
+        onParsed(snapshot, body)
+        snapshot
     }
 }
