@@ -57,6 +57,8 @@ android {
 
     buildTypes {
         release {
+            // A distributed APK cannot protect a developer's local API key.
+            buildConfigField("String", "RAILRADAR_API_KEY", "\"\"")
             // Signed with keystore.properties when present, else debug signing
             // so the build stays reproducible on machines without the keystore.
             signingConfig = if (keystorePresent) {
