@@ -5,9 +5,41 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.util.DisplayMetrics
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.core.graphics.createBitmap
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
 import kotlin.math.cos
 import kotlin.math.sin
+
+internal suspend fun animateTrainEntry(onScale: (Float) -> Unit) {
+    animate(.55f, 1f, animationSpec = spring(dampingRatio = .65f, stiffness = 240f)) { size, _ ->
+        onScale(size)
+    }
+}
+
+@Composable
+internal fun TrainModelImage(map: MapLibreMap?, style: Style?, image: String, livery: TrainLivery) {
+    DisposableEffect(map, style, image, livery) {
+        if (map == null || style == null) return@DisposableEffect onDispose {}
+        // Reuse projections while tilting instead of drawing a fresh bitmap each frame.
+        val projections = mutableMapOf<Int, Bitmap>()
+        var previous = -1
+        fun render() {
+            val tilt = map.cameraPosition.tilt.toInt().coerceIn(0, 60) / 5 * 5
+            if (tilt == previous || !style.isFullyLoaded) return
+            previous = tilt
+            style.addImage(image, projections.getOrPut(tilt) { trainModel(livery, tilt.toDouble()) })
+        }
+        render()
+        val listener = MapLibreMap.OnCameraMoveListener { render() }
+        map.addOnCameraMoveListener(listener)
+        onDispose { map.removeOnCameraMoveListener(listener) }
+    }
+}
 
 internal enum class TrainLivery(val body: Int, val stripe: Int) {
     VANDE_BHARAT(0xFF831F, 0xFFFFFF),

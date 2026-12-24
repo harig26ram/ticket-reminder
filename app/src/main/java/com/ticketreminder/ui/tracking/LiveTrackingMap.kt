@@ -109,20 +109,7 @@ fun LiveTrackingMap(
     val activeMap = map
     val activeStyle = style
     val livery = remember(trainName) { trainLivery(trainName) }
-    DisposableEffect(activeMap, activeStyle, livery) {
-        if (activeMap == null || activeStyle == null) return@DisposableEffect onDispose {}
-        var previousTilt = -1
-        fun renderModel() {
-            val tilt = activeMap.cameraPosition.tilt.toInt()
-            if (tilt == previousTilt || !activeStyle.isFullyLoaded) return
-            previousTilt = tilt
-            activeStyle.addImage("train-model", trainModel(livery, tilt.toDouble()))
-        }
-        renderModel()
-        val listener = MapLibreMap.OnCameraIdleListener { renderModel() }
-        activeMap.addOnCameraIdleListener(listener)
-        onDispose { activeMap.removeOnCameraIdleListener(listener) }
-    }
+    TrainModelImage(activeMap, activeStyle, "train-model", livery)
     LaunchedEffect(activeMap, activeStyle, stations, currentPosition, deviceLocation, showAllStations) {
         if (activeMap == null || activeStyle == null) return@LaunchedEffect
 
@@ -154,6 +141,11 @@ fun LiveTrackingMap(
                 start()
             }
         }
+    }
+    LaunchedEffect(activeStyle, currentPosition?.trainNumber) {
+        if (currentPosition == null) return@LaunchedEffect
+        val marker = activeStyle?.getLayer("tracking-train-marker") as? SymbolLayer ?: return@LaunchedEffect
+        animateTrainEntry { scale -> marker.setProperties(PropertyFactory.iconSize(scale)) }
     }
 }
 

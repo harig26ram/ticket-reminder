@@ -132,9 +132,9 @@ internal fun RadarMap(
         }
         loaded.upsertGeoJson(TRAINS, features)
     }
-    LaunchedEffect(loaded, selected, livery) {
+    if (selected != null) TrainModelImage(active, loaded, "selected-train", livery)
+    LaunchedEffect(loaded, selected) {
         if (loaded == null) return@LaunchedEffect
-        if (selected != null) loaded.addImage("selected-train", trainModel(livery))
         loaded.upsertGeoJson(SELECTED, listOfNotNull(selected?.let { pointFeature(it.latitude, it.longitude) }))
     }
     LaunchedEffect(active, loaded, selected?.id) {
@@ -143,6 +143,8 @@ internal fun RadarMap(
             active.animateCamera(CameraUpdateFactory.newLatLngZoom(
                 LatLng(selected.latitude, selected.longitude), max(8.5, active.cameraPosition.zoom),
             ))
+            val marker = loaded.getLayer(SELECTED) as? SymbolLayer ?: return@LaunchedEffect
+            animateTrainEntry { scale -> marker.setProperties(iconSize(scale)) }
         }
     }
     LaunchedEffect(active, loaded, reset, mapHeight > 0) {
