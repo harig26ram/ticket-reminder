@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -144,7 +145,7 @@ private fun WelcomePage(onNext: () -> Unit) {
                 onClick = onNext,
                 modifier = Modifier.padding(top = 16.dp),
             ) {
-                Text("Get Started", style = MaterialTheme.typography.labelLarge)
+                Text("Set up reminders", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -170,7 +171,8 @@ private fun ExactAlarmPermissionPage(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -196,13 +198,14 @@ private fun ExactAlarmPermissionPage(
                 ) {
                     Text(
                         text = "Exact Alarms Permission",
+                        modifier = Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     IconButton(
                         onClick = { showTatkalHelp = true },
-                        modifier = Modifier.padding(start = 8.dp).defaultMinSize(48.dp, 48.dp),
+                        modifier = Modifier.padding(start = 8.dp).size(48.dp),
                     ) {
                         Icon(Icons.Default.Info, contentDescription = "Tatkal help")
                     }

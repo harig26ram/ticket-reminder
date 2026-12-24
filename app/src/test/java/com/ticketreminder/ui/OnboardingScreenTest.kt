@@ -1,5 +1,15 @@
 package com.ticketreminder.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,6 +38,21 @@ class OnboardingScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun tatkalHelpRemainsVisibleAndOpensAtLargeFontScale() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+                Box(Modifier.widthIn(max = 360.dp)) { OnboardingScreen(onDone = {}) }
+            }
+        }
+        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("Tatkal help", useUnmergedTree = true)
+            .assertWidthIsAtLeast(24.dp)
+        composeRule.onNodeWithContentDescription("Tatkal help").performClick()
+        composeRule.onNodeWithText("Tatkal Booking").assertIsDisplayed()
+    }
 
     @Test
     fun onboardingPage2_showsPermissionCardWhenExactAlarmNotGranted() {
