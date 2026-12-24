@@ -28,7 +28,7 @@ import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.tracking.*
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.CancellationException
+import java.io.IOException
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
@@ -43,7 +43,8 @@ internal fun TrainRadarScreen(
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var snapshot by remember { mutableStateOf<RadarSnapshot?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var reset by remember { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -57,13 +58,21 @@ internal fun TrainRadarScreen(
     LaunchedEffect(lifecycle, retry) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
+                refreshing = true
                 try {
                     snapshot = loadRadarSnapshot(client)
-                    failed = false
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    failed = true
+                    failure = null
+                } catch (error: RadarException) {
+                    failure = when (error.reason) {
+                        RadarException.Reason.ACCESS_DENIED -> "Loko denied access. Try a different network."
+                        RadarException.Reason.RATE_LIMITED -> "Loko is limiting requests. Try again in a few minutes."
+                        RadarException.Reason.UNAVAILABLE -> "Loko is temporarily unavailable."
+                        RadarException.Reason.INVALID_RESPONSE -> "Loko returned unreadable train data."
+                    }
+                } catch (_: IOException) {
+                    failure = "Can’t reach Loko. Check your connection."
+                } finally {
+                    refreshing = false
                 }
                 delay(300_000L)
             }
@@ -77,7 +86,7 @@ internal fun TrainRadarScreen(
         value = ""
         if (selected != null) value = catalog.searchTrains(selected.number).firstOrNull { it.num == selected.number }?.name.orEmpty()
     }
-    val stale = failed || snapshot?.timestamp?.isBefore(Instant.now().minusSeconds(900)) == true
+    val stale = failure != null || snapshot?.timestamp?.isBefore(Instant.now().minusSeconds(900)) == true
     Box(Modifier.fillMaxSize()) {
         RadarMap(trains, selected, trainLivery(name), reset, ::select, Modifier.fillMaxSize())
         Surface(
@@ -104,14 +113,14 @@ internal fun TrainRadarScreen(
                 ) {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it.filter(Char::isDigit).take(6); selectedId = null },
-                        modifier = Modifier.weight(1f), singleLine = true, label = { Text("Train number") },
+                        modifier = Modifier.weight(1f), singleLine = true, label = { Text("Train no.") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(14.dp),
-                        trailingIcon = {
-                            if (query.isNotEmpty()) IconButton(onClick = { query = ""; selectedId = null }) {
+                        trailingIcon = if (query.isEmpty()) null else ({
+                            IconButton(onClick = { query = ""; selectedId = null }) {
                                 Icon(Icons.Filled.Close, "Clear search")
                             }
-                        },
+                        }),
                     )
                     FilterChip(
                         selected = liveOnly, onClick = { liveOnly = !liveOnly; selectedId = null },
@@ -119,18 +128,19 @@ internal fun TrainRadarScreen(
                         leadingIcon = if (liveOnly) ({ Icon(Icons.Filled.Check, null) }) else null,
                     )
                 }
-                if (snapshot == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (stale) {
                     Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (snapshot == null) "Couldn’t load positions" else "Showing older positions",
+                            listOfNotNull(if (snapshot != null) "Showing older positions." else null, failure).joinToString(" "),
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         )
-                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                        TextButton(enabled = !refreshing, onClick = { retry++ }) { Text("Retry") }
                     }
                 }
             }
         }
+        if (snapshot == null) return@Box
         Surface(
             Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 26.dp).fillMaxWidth(),
             shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp,
@@ -159,7 +169,6 @@ internal fun TrainRadarScreen(
                         } else {
                             Text(
                                 when {
-                                    snapshot == null -> if (failed) "Check your connection and retry." else "Loading train positions…"
                                     trains.isEmpty() -> "No matching trains in this update."
                                     else -> "Zoom in and tap a train. Updates about every 5 min."
                                 },

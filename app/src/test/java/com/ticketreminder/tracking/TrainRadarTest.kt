@@ -2,10 +2,44 @@ package com.ticketreminder.tracking
 
 import com.ticketreminder.ui.tracking.*
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
 
 class TrainRadarTest {
+    private fun loadResponse(code: Int, body: String): RadarSnapshot = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(code).message("").body(body.toResponseBody()).build()
+        }.build()
+        loadRadarSnapshot(client)
+    }
+
+    @Test fun plainTextDenialIsHandledLikeForbidden() {
+        val blocked = assertThrows(RadarException::class.java) { loadResponse(200, "Have a nice day!\n") }
+        val forbidden = assertThrows(RadarException::class.java) { loadResponse(403, "") }
+        assertEquals(RadarException.Reason.ACCESS_DENIED, blocked.reason)
+        assertEquals(RadarException.Reason.ACCESS_DENIED, forbidden.reason)
+    }
+
+    @Test fun emptyUpdateIsValidButCorruptDataIsNot() {
+        val empty = """{"success":true,"meta":{"timestamp":"2026-12-24T00:05:49+05:30"},"data":[]}"""
+        assertTrue(loadResponse(200, empty).trains.isEmpty())
+        val error = assertThrows(RadarException::class.java) { loadResponse(200, empty.replace("[]", "[null]")) }
+        assertEquals(RadarException.Reason.INVALID_RESPONSE, error.reason)
+    }
+
+    @Test fun rateLimitIsDistinctFromServerFailure() {
+        val limited = assertThrows(RadarException::class.java) { loadResponse(429, "") }
+        val unavailable = assertThrows(RadarException::class.java) { loadResponse(503, "") }
+        assertEquals(RadarException.Reason.RATE_LIMITED, limited.reason)
+        assertEquals(RadarException.Reason.UNAVAILABLE, unavailable.reason)
+    }
+
     @Test fun overnightRunsRetainLeadingZerosAndDistinctDates() {
         val snapshot = parseRadarSnapshot(
             """{"success":true,"meta":{"timestamp":"2026-12-24T00:05:49+05:30","observedAtMs":[1798050840000,null]},
