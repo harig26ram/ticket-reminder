@@ -14,9 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ticketreminder.core.Clock
+import com.ticketreminder.core.IST
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import java.time.LocalDate
+
+internal fun Clock.trackingDay(): LocalDate = now.withZoneSameInstant(IST).toLocalDate()
 
 /**
  * TrackingListScreen — Shows quick track input + active trips.
@@ -28,6 +32,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackingListScreen(
+    today: LocalDate,
     routes: List<Route>,
     trips: List<Trip>,
     recentTrains: List<String> = emptyList(),
@@ -38,11 +43,12 @@ fun TrackingListScreen(
     modifier: Modifier = Modifier,
 ) {
     var trainNumber by remember { mutableStateOf("") }
-    var journeyDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var editedDate by remember { mutableStateOf<String?>(null) }
+    val journeyDate = editedDate ?: today.toString()
     var trainError by remember { mutableStateOf<String?>(null) }
 
     val activeTrips = trips.filter { trip ->
-        trip.journeyDate >= LocalDate.now().minusDays(1)
+        trip.journeyDate >= today.minusDays(1)
     }.sortedBy { it.journeyDate }
 
     LazyColumn(
@@ -105,9 +111,9 @@ fun TrackingListScreen(
 
                     OutlinedTextField(
                         value = journeyDate,
-                        onValueChange = { journeyDate = it.trim() },
+                        onValueChange = { editedDate = it.trim() },
                         label = { Text("Journey date (YYYY-MM-DD)") },
-                        placeholder = { Text(LocalDate.now().toString()) },
+                        placeholder = { Text(today.toString()) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )

@@ -69,6 +69,7 @@ import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.EnhancedLiveTrackingScreen
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
 import com.ticketreminder.ui.tracking.TrackingListScreen
+import com.ticketreminder.ui.tracking.trackingDay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -204,7 +205,7 @@ fun AppNavHost(
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
                     onTrackRoute = { route ->
-                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${java.time.LocalDate.now()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${clock.trackingDay()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
                     },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
@@ -231,7 +232,7 @@ fun AppNavHost(
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
                     onTrackRoute = { route ->
-                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${java.time.LocalDate.now()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${clock.trackingDay()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
                     },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
@@ -297,6 +298,7 @@ fun AppNavHost(
                 }
 
                 TrackingListScreen(
+                    today = clock.trackingDay(),
                     routes = routes,
                     trips = trips,
                     recentTrains = recentTrains,

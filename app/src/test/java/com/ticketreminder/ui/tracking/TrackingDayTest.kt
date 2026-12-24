@@ -1,0 +1,16 @@
+package com.ticketreminder.ui.tracking
+
+import com.ticketreminder.core.fixedClock
+import java.time.LocalDate
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TrackingDayTest {
+    @Test fun trackingDayChangesAtIndianMidnight() {
+        val before = fixedClock("2026-12-23", "18:29", ZoneOffset.UTC)
+        val after = fixedClock("2026-12-23", "18:30", ZoneOffset.UTC)
+        assertEquals(LocalDate.of(2026, 12, 23), before.trackingDay())
+        assertEquals(LocalDate.of(2026, 12, 24), after.trackingDay())
+    }
+}
