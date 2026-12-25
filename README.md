@@ -26,7 +26,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
    ```powershell
    .\gradlew.bat assembleRelease
    ```
-   Output: `app/build/outputs/apk/release/app-release.apk` (~3 MB)
+   Output: `app/build/outputs/apk/release/app-release.apk`
 
 3. Without `keystore.properties`, the release build falls back to debug signing so CI and fresh clones still produce an installable APK.
 
@@ -49,9 +49,17 @@ Check `app/build/reports/lint-results-debug.html` for errors, warnings, and hint
 3. Tap the APK to install.
 4. On first launch, grant **Notifications** and **Exact alarms** permissions when prompted.
 
+### App updates
+
+For an installation from the test branch through 1.2.7, install the signed 1.2.8 test APK once over the existing app. Keep the app installed so your routes and reminders remain on the phone. Earlier builds checked only GitHub’s stable release endpoint.
+
+Open **Settings → App Updates → Include test releases** to choose whether to see previews. The signed test APK uses `.\gradlew.bat assembleRelease -PtestUpdates=true`. Standard builds default to stable updates. The updater checks published GitHub releases on launch and on demand, comparing numeric versions such as `v1.3.0` and `test-1.2.9`. **Later** skips launch prompts for that version. **Check for updates** can still open it. The app checks the GitHub digest when provided, application ID, version code and signer before requesting installation. Android asks for confirmation.
+
 ## Set booking reminders
 
 On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
+
+Open **Reminders** to see every upcoming pending or scheduled alert across your trips. The dots mark the alert date in IST. The train’s journey date appears separately on each row. Tap a day to filter, **Show all** to restore the full list, or a reminder to open the trip. The **+** button starts a new reminder. The calendar and navigation bar follow the current light or dark theme. **Settings → Appearance → Liquid glass** switches the translucent styling on or off.
 
 Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
 
@@ -59,11 +67,20 @@ Under **Track → Your trips**, choose **View reminders** to see alert status. *
 
 1. Go to **Track → Your trips**. Tap **Booking status** on a trip, choose Planned, Booked, Confirmed, RAC, Waitlisted, Cancelled, or Completed, and tap **Save status**. Choose **Past trips** for earlier journeys.
 2. To record a ticket without setting alarms, use **Add booking**. Choose a saved route or add a new one. Each route and departure date has its own status.
-3. To import, select one confirmation as **plain text** in your messaging or mail app and choose **Share → Ticket Reminder**. Review the train, class, date at the originating station and status before saving. For mixed passenger statuses, choose the status you want to track for that journey.
+3. Choose **Import PDF or screenshot** or use **Share → Ticket Reminder** from a document viewer, gallery or message. Share one English ticket as plain text, an unlocked PDF of up to six pages, or a clear PNG, JPEG or WebP image. The file limit is 16 MiB.
+4. Verify the train, class, date at the originating station and current status. A boarding date can be a day later on overnight trains. Correct mistakes before saving. If passengers have different statuses, select the one you want to follow for the journey.
 
-For a test, share `Trn:20602, DOJ:21-03-27, Class:SL, P1-RAC/3`. The review should suggest train 20602, 21 March 2027, Sleeper and RAC. English text is supported. PDFs and screenshots are outside this import flow.
+For a test, share `Trn:20602, DOJ:21-03-27, Class:SL, P1-RAC/3`. The review should suggest train 20602, 21 March 2027, Sleeper and RAC.
 
-The app parses shared text on the device. It saves no message, passenger names or PNR and requests no inbox access. Adding a new route uses the normal timetable lookup by train number. Updating a record leaves existing alarms unchanged. New booking records start without alarms. A status change does not book, cancel or check a ticket with IRCTC.
+The app uses [bundled text recognition](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) on the device. It keeps no ticket copy, message, passenger names or PNR. It requests no inbox or photo library access. Adding a new route uses the normal timetable lookup by train number. Updating a record leaves existing alarms unchanged. New booking records start without alarms. A status change does not book or cancel a ticket.
+
+### Updating PNR status
+
+Use **Check PNR** in a trip, enter the PNR on the official site, then share a clear screenshot of the result with Ticket Reminder. Include the train, boarding date, class and passenger status columns. Review the matching trip and save. This build does not poll PNRs.
+
+IRCTC lists PNR enquiry in [TIES policy section 2.6](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=2). [Sections 15.1 and 15.2](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=6) require approval and a signed agreement before integration. [Section 15.7](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=7) restricts API sharing. Confirm that background checks, storage and notifications are authorized and obtain the permitted frequency and retention period before enabling automatic tracking.
+
+With approved access, offer an opt-in per journey. Keep provider credentials on the approved backend and store a revocable trip token on the phone. Encrypt the minimum required data, keep PNRs out of logs and notifications, and delete them on opt-out or expiry. Use provider events if available or rate-limited checks for RAC and waitlisted tickets. Retry temporary failures with backoff. Match the train and date, ignore stale results, prompt on mixed passenger statuses, and notify only on changes. Stop checks after confirmation, cancellation or departure. Keep reminder times independent.
 
 ## Permissions Rationale
 
@@ -113,12 +130,12 @@ Select-String -Pattern "http://" -Path "app\src" -Recurse
 ### 2. Manifest Component Audit
 | Component | Exported | Justification |
 |-----------|----------|---------------|
-| `MainActivity` | `true` | Launcher entry point (intent-filter MAIN/LAUNCHER). |
+| `MainActivity` | `true` | Launcher and single ticket share entry point. |
+| `TicketPageService` | `false` | Isolated decoder for user-selected images and PDF pages. |
+| `FileProvider` | `false` | Grants the installer temporary access to the downloaded update. |
 | `BookingWidgetReceiver` | `true` | AppWidgetProvider — receives `APPWIDGET_UPDATE` broadcasts. |
 | `AlarmReceiver` | `false` | Receives explicit PendingIntents only; no external callers. |
 | `BootReceiver` | `false` | Receives `BOOT_COMPLETED` but `exported=false` is safe (system delivers to all). |
-
-No other activities, receivers, services, or providers declared.
 
 ### 3. Network Security & Backup
 - `networkSecurityConfig` → `@xml/network_security_config` with `<base-config cleartextTrafficPermitted="false" />` (HTTPS only).
@@ -149,7 +166,7 @@ No other activities, receivers, services, or providers declared.
 
 | Artifact | Size | Notes |
 |----------|------|-------|
-| `app-release.apk` | ~46 MB | Signed, minified, shrinkResources=true. |
+| `app-release.apk` | Varies with bundled OCR and map libraries | Signed, minified, shrinkResources=true. |
 | `app-release.aab` | Not generated | Bundle can be built with `bundleRelease` if needed. |
 
 ## Follow-ups
