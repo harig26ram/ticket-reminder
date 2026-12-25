@@ -1,151 +1,94 @@
 package com.ticketreminder.scheduling
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
+import com.ticketreminder.core.AlertState
 import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderType
 import com.ticketreminder.data.AppContainer
-import com.ticketreminder.data.Trip
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import com.ticketreminder.widget.BookingWidgetReceiver
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
 
-/**
- * Shared notification dispatch logic used by both [AlarmReceiver] and [ReminderWorker].
- *
- * Centralizes:
- * - Notification building and posting
- * - POST_NOTIFICATIONS runtime permission check (API 33+)
- * - Database state transition to FIRED
- * - WidgetUpdater callback (placeholder for Task 8)
- */
+/** Shared delivery path for exact alarms and the WorkManager fallback. */
 object NotificationDispatcher {
 
-    /**
-     * Dispatches a notification for the given reminder and marks it FIRED in the database.
-     *
-     * @param context Application context.
-     * @param container AppContainer providing DAO and database access.
-     * @param reminder The reminder to notify for.
-     * @param tripId The trip ID this reminder belongs to.
-     * @param requestCode The original request code used for the alarm (needed for snooze/dismiss).
-     */
-    fun dispatch(
+    suspend fun dispatch(
         context: Context,
         container: AppContainer,
         reminder: Reminder,
         tripId: Long,
         requestCode: Int,
     ) {
-        // POST_NOTIFICATIONS runtime check for API 33+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val perm = ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
-            if (perm != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                // Permission not granted; skip notification but still mark FIRED to avoid re-firing.
-                markFired(container, tripId, reminder.type)
-                WidgetUpdater.update(context)
-                return
+        Notifications.createChannels(context)
+        // Serialize the state check and delivery so a leftover fallback cannot post twice.
+        val updated = container.database.withTransaction {
+            val dao = container.database.appDao()
+            val trip = dao.observeTrip(tripId).first() ?: return@withTransaction false
+            when (trip.stateFor(reminder.type)) {
+                AlertState.FIRED, AlertState.SKIPPED -> return@withTransaction false
+                AlertState.PENDING, AlertState.SCHEDULED -> Unit
             }
+
+            val state = if (post(context, reminder, tripId, requestCode)) {
+                AlertState.FIRED
+            } else {
+                AlertState.SKIPPED
+            }
+            val updatedTrip = when (reminder.type) {
+                ReminderType.ARP -> trip.copy(arpState = state)
+                ReminderType.BOOKING -> trip.copy(bookingState = state)
+                ReminderType.TATKAL -> trip.copy(tatkalState = state)
+                ReminderType.CHART -> trip.copy(chartState = state)
+            }
+            dao.upsertTrip(updatedTrip)
+            true
         }
-
-        // Build and show notification
-        val notification = Notifications.buildNotification(context, reminder, tripId, requestCode)
-        val manager = NotificationManagerCompat.from(context)
-        manager.notify(requestCode, notification)
-
-        // Update DB state to FIRED
-        markFired(container, tripId, reminder.type)
-
-        // Notify widget (placeholder for Task 8)
-        WidgetUpdater.update(context)
+        if (updated) BookingWidgetReceiver.update(context)
     }
 
-    /**
-     * Handles the "Snooze 5 min" action: re-schedules the alarm for +5 minutes.
-     */
-    fun handleSnooze(
+    private fun post(context: Context, reminder: Reminder, tripId: Long, requestCode: Int): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        if (!manager.areNotificationsEnabled()) return false
+        val channel = manager.getNotificationChannel(Notifications.channelFor(reminder.type)) ?: return false
+        if (channel.importance == NotificationManager.IMPORTANCE_NONE) return false
+
+        return try {
+            manager.notify(requestCode, Notifications.buildNotification(context, reminder, tripId, requestCode))
+            true
+        } catch (_: SecurityException) {
+            // Permission can be revoked after the check above.
+            false
+        }
+    }
+
+    suspend fun handleSnooze(
         context: Context,
         container: AppContainer,
+        reminder: Reminder,
         tripId: Long,
-        reminderType: ReminderType,
-        originalRequestCode: Int,
-        originalFireAt: java.time.ZonedDateTime,
+        requestCode: Int,
     ) {
-        val newFireAt = originalFireAt.plusMinutes(5)
-        val scheduler = ExactAlarmScheduler(
-            context = context,
-            appDao = container.database.appDao(),
-            appDatabase = container.database,
-            permissionGate = PermissionGate.DEFAULT,
-            clock = container.clock,
-        )
-        // Create a synthetic reminder with the new fire time for scheduling
-        val formatter = DateTimeFormatter.ofPattern("h:mm a")
-        val snoozeReminder = Reminder(
-            type = reminderType,
-            fireAt = newFireAt,
-            title = "Snoozed: ${reminderType.name}",
-            body = "Rescheduled for ${newFireAt.format(formatter)}",
-            deepLink = "",
-            routeId = 0,
-            journeyDate = newFireAt.toLocalDate(),
-            state = com.ticketreminder.core.AlertState.PENDING,
-        )
-        CoroutineScope(Dispatchers.IO).launch {
-            scheduler.schedule(tripId, listOf(snoozeReminder))
+        val trip = container.database.appDao().observeTrip(tripId).first()
+        if (trip?.stateFor(reminder.type) == AlertState.FIRED) {
+            val snoozed = reminder.copy(
+                fireAt = container.clock.now.plusMinutes(5),
+                title = "Snoozed: ${reminder.type.name}",
+                state = AlertState.PENDING,
+            )
+            container.exactAlarmScheduler.schedule(tripId, listOf(snoozed))
+            BookingWidgetReceiver.update(context)
         }
-    }
-
-    /**
-     * Handles the "Dismiss" action: marks reminder FIRED and cancels any snooze alarm.
-     */
-    fun handleDismiss(
-        context: Context,
-        container: AppContainer,
-        tripId: Long,
-        reminderType: ReminderType,
-        originalRequestCode: Int,
-    ) {
-        markFired(container, tripId, reminderType)
-        cancelSnoozeAlarm(context, originalRequestCode)
-        WidgetUpdater.update(context)
-    }
-
-    internal fun markFired(container: AppContainer, tripId: Long, type: ReminderType) {
-        CoroutineScope(Dispatchers.IO).launch {
-            container.database.withTransaction {
-                val dao = container.database.appDao()
-                val trip = dao.observeTrip(tripId).first() ?: return@withTransaction
-                val updatedTrip = when (type) {
-                    ReminderType.ARP -> trip.copy(arpState = com.ticketreminder.core.AlertState.FIRED)
-                    ReminderType.BOOKING -> trip.copy(bookingState = com.ticketreminder.core.AlertState.FIRED)
-                    ReminderType.TATKAL -> trip.copy(tatkalState = com.ticketreminder.core.AlertState.FIRED)
-                    ReminderType.CHART -> trip.copy(chartState = com.ticketreminder.core.AlertState.FIRED)
-                }
-                dao.upsertTrip(updatedTrip)
-            }
-        }
-    }
-
-    internal fun cancelSnoozeAlarm(context: Context, originalRequestCode: Int) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = Notifications.ACTION_SNOOZE
-        }
-        val snoozePendingIntent = android.app.PendingIntent.getBroadcast(
-            context,
-            originalRequestCode + Notifications.SNOOZE_REQUEST_CODE_OFFSET,
-            snoozeIntent,
-            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        alarmManager.cancel(snoozePendingIntent)
-        snoozePendingIntent.cancel()
+        NotificationManagerCompat.from(context).cancel(requestCode)
     }
 }

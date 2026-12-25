@@ -40,6 +40,7 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = "1.2.5"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
         buildConfigField("String", "RAILRADAR_API_KEY", "\"${railRadarApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
@@ -123,6 +124,7 @@ tasks.withType<Test>().configureEach {
     if (name == "testReleaseUnitTest") {
         filter {
             excludeTestsMatching("com.ticketreminder.ui.OnboardingScreenTest")
+            excludeTestsMatching("com.ticketreminder.ui.JourneyReminderTest")
             excludeTestsMatching("com.ticketreminder.ui.RoutesScreenBannerTest")
             excludeTestsMatching("com.ticketreminder.ui.SettingsScreenTest")
             excludeTestsMatching("com.ticketreminder.ui.detail.TripDetailScreenTest")
@@ -182,6 +184,7 @@ dependencies {
     // Compose UI test
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.8.2")
     androidTestImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // Robolectric-hosted Compose UI tests (unit test source set).

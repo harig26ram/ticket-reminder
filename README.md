@@ -49,13 +49,19 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 3. Tap the APK to install.
 4. On first launch, grant **Notifications** and **Exact alarms** permissions when prompted.
 
+## Set booking reminders
+
+On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
+
+Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. The app does not store your PNR or automatically update ticket status.
+
 ## Permissions Rationale
 
 | Permission | Why |
 |------------|-----|
 | `INTERNET` | Fetch live schedule from Erail/RailRadar (fallback to bundled catalog). |
 | `ACCESS_NETWORK_STATE` | Check connectivity before network calls. |
-| `SCHEDULE_EXACT_ALARM` | Fire notifications at the exact second each booking window opens (ARP @ 08:00 IST, Booking @ 07:55 IST, Tatkal @ 10/11 AM IST, Chart @ Railway Board rule). |
+| `SCHEDULE_EXACT_ALARM` | Schedule alerts at the times listed below. Android may delay the WorkManager fallback when exact alarms are disabled. |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedule all pending alarms after device reboot. |
 | `POST_NOTIFICATIONS` | Show booking-window reminders (Android 13+ runtime request). |
 | `VIBRATE` | Optional vibration with notification (user-controllable). |
@@ -80,7 +86,7 @@ The app implements the following IRCTC booking-window rules as of **Railway Boar
 | **Tatkal** | **D-1 @ 09:00 (AC)** / **D-1 @ 10:00 (non-AC)** | Only for trains with Tatkal quota enabled. Reminder fires 1 hour before Tatkal opens (10:00 AC / 11:00 non-AC). |
 | **Chart Preparation** | **Per Dec-2025 rule** | Final chart prepared 4 hours before departure (or per zone-specific rule). Reminder fires at chart time — last chance for waitlist. |
 
-**D** = journey date. All times are **IST (Asia/Kolkata)**.
+**D** = the date the train departs its originating station. All times are **IST (Asia/Kolkata)**. Some trains have shorter booking windows. Verify exceptions in the [IRCTC terms](https://contents.irctc.co.in/en/Terms%20and%20conditions.pdf#page=8).
 
 ## Timezone Note
 

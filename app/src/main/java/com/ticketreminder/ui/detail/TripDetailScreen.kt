@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material.icons.Icons
@@ -44,37 +43,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ticketreminder.core.AlertState
 import com.ticketreminder.core.Clock
-import com.ticketreminder.core.IST
 import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderEngine
 import com.ticketreminder.core.ReminderType
-import com.ticketreminder.core.RouteDraft
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.toDraft
-import com.ticketreminder.ui.theme.MotionEasing
-import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.StaggerDelay
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import com.ticketreminder.ui.newtrip.ReminderPermissions
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -83,7 +71,7 @@ import java.util.concurrent.TimeUnit
 /**
  * TripDetailScreen — vertical timeline of the 4 reminders for a trip.
  *
- * Shows: type icon, formatted fireAt (IST), live countdown ("opens in 2h 14m"
+ * Shows: type icon, formatted fireAt (IST), live countdown ("Alert in 2h 14m"
  * ticked every second; past ones show "passed"), state badge from DB
  * (PENDING/SCHEDULED/FIRED/SKIPPED — FIRED dimmed + checkmark, SKIPPED dimmed
  * + explanation), primary button "Open IRCTC" (deep link from Reminder).
@@ -101,16 +89,16 @@ fun TripDetailScreen(
 ) {
     val context = LocalContext.current
 
-    // Load trip and route directly (simpler for testing)
-    val trip = remember { mutableStateOf<Trip?>(initialTrip) }
-    val route = remember { mutableStateOf<Route?>(initialRoute) }
-    LaunchedEffect(tripId) {
-        if (trip.value == null) {
-            val t = appDao.observeTrip(tripId).firstOrNull()
-            trip.value = t
-            t?.let { loadedTrip ->
-                val r = appDao.routeById(loadedTrip.routeId)
-                route.value = r
+    val trip = remember(tripId) { mutableStateOf(initialTrip) }
+    val route = remember(tripId) { mutableStateOf(initialRoute) }
+    val loaded = remember(tripId) { mutableStateOf(initialTrip != null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(tripId, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            appDao.observeTrip(tripId).collect { current ->
+                route.value = current?.let { appDao.routeById(it.routeId) }
+                trip.value = current
+                loaded.value = true
             }
         }
     }
@@ -159,7 +147,7 @@ fun TripDetailScreen(
     }
 
     // Derived countdown strings that update every tick
-    val countdownStrings = remember { derivedStateOf {
+    val countdownStrings = remember(mergedReminders, clock) { derivedStateOf {
         // Read tick.value to trigger recomputation every second
         tick.value
         mergedReminders.map { reminder ->
@@ -168,8 +156,7 @@ fun TripDetailScreen(
     } }
 
     // Formatters
-    val dateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy 'at' h:mm a", Locale.US)
-    val timeOnlyFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    val dateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm 'IST'", Locale.US)
 
     // Icons for reminder types
     val reminderIcons = mapOf(
@@ -180,15 +167,15 @@ fun TripDetailScreen(
     )
 
     val reminderLabels = mapOf(
-        ReminderType.ARP to "Advance Reservation",
-        ReminderType.BOOKING to "Booking Opens",
-        ReminderType.TATKAL to "Tatkal Opens",
+        ReminderType.ARP to "Day before booking",
+        ReminderType.BOOKING to "Opening day alert",
+        ReminderType.TATKAL to "Tatkal alert",
         ReminderType.CHART to "Chart Preparation",
     )
 
     val reminderExplanations = mapOf(
         ReminderType.ARP to "Booking window opens 60 days before journey",
-        ReminderType.BOOKING to "Final booking window — 5 min before opening",
+        ReminderType.BOOKING to "General booking opens at 08:00 IST, 5 minutes after this alert.",
         ReminderType.TATKAL to "Tatkal quota opens 1 day before journey",
         ReminderType.CHART to "Final chart preparation before departure",
     )
@@ -199,7 +186,8 @@ fun TripDetailScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Trip not found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!loaded.value) androidx.compose.material3.CircularProgressIndicator()
+            else Text("Trip not found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -229,11 +217,19 @@ fun TripDetailScreen(
                     )
                 }
             },
+            actions = {
+                TextButton(onClick = {
+                    openIrctc(context, "https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en")
+                }) { Text("Check PNR") }
+            },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
         )
 
+        if (mergedReminders.any { it.state == AlertState.SCHEDULED }) {
+            ReminderPermissions(mergedReminders)
+        }
         // Timeline
         LazyColumn(
             modifier = Modifier
@@ -255,7 +251,6 @@ fun TripDetailScreen(
                     label = label,
                     explanation = explanation,
                     dateTimeFormatter = dateTimeFormatter,
-                    timeOnlyFormatter = timeOnlyFormatter,
                     onOpenIrctc = { openIrctc(context, reminder.deepLink) },
                     clock = clock,
                     modifier = Modifier.animateItem(),
@@ -303,7 +298,6 @@ fun TripDetailCard(
     label: String,
     explanation: String,
     dateTimeFormatter: DateTimeFormatter,
-    timeOnlyFormatter: DateTimeFormatter,
     onOpenIrctc: () -> Unit,
     clock: Clock,
     modifier: Modifier = Modifier,
@@ -382,12 +376,15 @@ fun TripDetailCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = if (isPast) "passed" else "opens in $countdown",
+                    text = if (isPast) "Alert time passed" else "Alert in $countdown",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = if (isPast || isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.primary,
                 )
             }
 
+            if (reminder.type == ReminderType.BOOKING && !isSkipped) {
+                Text(explanation, style = MaterialTheme.typography.bodySmall)
+            }
             // Explanation for SKIPPED
             if (isSkipped) {
                 Row(
@@ -402,7 +399,7 @@ fun TripDetailCard(
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                     )
                     Text(
-                        text = "Skipped — $explanation (time passed)",
+                        text = "Skipped · $explanation",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                     )
@@ -415,11 +412,6 @@ fun TripDetailCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
-                enabled = !isDimmed,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (!isDimmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    contentColor = if (!isDimmed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -627,5 +619,9 @@ private fun openIrctc(context: Context, deepLink: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(intent)
+    try {
+        context.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, "Install a browser to open this link.", android.widget.Toast.LENGTH_LONG).show()
+    }
 }

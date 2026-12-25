@@ -7,9 +7,6 @@ import androidx.work.ListenableWorker
 import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderType
 import com.ticketreminder.data.AppContainer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * WorkManager fallback worker for exact alarms when SCHEDULE_EXACT_ALARM permission is not available.
@@ -79,9 +76,6 @@ class ReminderWorker(
             tripId = tripId,
             requestCode = requestCode,
         )
-
-        // Update widget after state change
-        WidgetUpdater.update(applicationContext)
 
         return ListenableWorker.Result.success()
     }

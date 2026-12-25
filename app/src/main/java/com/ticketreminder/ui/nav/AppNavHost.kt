@@ -303,6 +303,7 @@ fun AppNavHost(
                     trips = trips,
                     recentTrains = recentTrains,
                     onOpenRadar = { navController.navigate("trainRadar") },
+                    onViewTrip = { tripId -> navController.navigate("tripDetail/$tripId") },
                     onTrackTrip = { tripId ->
                         navController.navigate("liveTracking/$tripId")
                     },
@@ -312,7 +313,7 @@ fun AppNavHost(
                         navController.navigate("liveTrackingTrain?trainNumber=$trainNumber&journeyDate=$journeyDate&trainName=Train%20$trainNumber")
                     },
                     onAddTrip = {
-                        navController.navigate("newTrip?routeId=0")
+                        navController.navigate(if (routes.isEmpty()) "routeEditor?routeId=0" else "newTrip?routeId=0")
                     },
                 )
             }
@@ -340,22 +341,15 @@ fun AppNavHost(
                 val routeId = backStackEntry.arguments?.getLong("routeId") ?: 0L
                 val editingRouteId = if (routeId > 0) routeId else null
 
-                // If editing, load the route
-                var routeToEdit by remember { mutableStateOf<Route?>(null) }
-                LaunchedEffect(routeId) {
-                    if (routeId > 0) {
-                        scope.launch(Dispatchers.IO) {
-                            val route = appDao.routeById(routeId)
-                            routeToEdit = route
-                        }
-                    }
-                }
-
                 RouteEditorScreen(
                     routeId = editingRouteId,
-                    onSaved = {
-                        // Navigate back after save
-                        navController.popBackStack()
+                    clock = clock,
+                    scheduler = scheduler,
+                    onSaved = { tripId ->
+                        if (tripId == null) navController.popBackStack()
+                        else navController.navigate("tripDetail/$tripId") {
+                            popUpTo(backStackEntry.destination.id) { inclusive = true }
+                        }
                     },
                     onBack = {
                         navController.popBackStack()
@@ -375,12 +369,13 @@ fun AppNavHost(
 
                 NewTripScreen(
                     routeId = routeId,
+                    onBack = { navController.popBackStack() },
                     onSaved = { tripId ->
-                        // Navigate to trip detail after save
-                        navController.navigate("tripDetail/$tripId")
+                        navController.navigate("tripDetail/$tripId") {
+                            popUpTo(backStackEntry.destination.id) { inclusive = true }
+                        }
                     },
                     routes = routes,
-                    appDao = appDao,
                     scheduler = scheduler,
                     clock = clock,
                 )

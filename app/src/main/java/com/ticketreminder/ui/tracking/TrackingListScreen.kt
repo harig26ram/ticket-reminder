@@ -37,6 +37,7 @@ fun TrackingListScreen(
     trips: List<Trip>,
     recentTrains: List<String> = emptyList(),
     onOpenRadar: () -> Unit,
+    onViewTrip: (Long) -> Unit,
     onTrackTrip: (Long) -> Unit,
     onTrackTrain: (trainNumber: String, journeyDate: String) -> Unit,
     onAddTrip: () -> Unit,
@@ -152,10 +153,10 @@ fun TrackingListScreen(
         }
 
         item {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Your trips",
@@ -163,9 +164,9 @@ fun TrackingListScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 TextButton(onClick = onAddTrip) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("New trip")
+                    Text("Set reminders")
                 }
             }
         }
@@ -204,6 +205,7 @@ fun TrackingListScreen(
                     TripTrackingCard(
                         trip = trip,
                         route = route,
+                        onView = { onViewTrip(trip.id) },
                         onTrack = { onTrackTrip(trip.id) },
                     )
                 }
@@ -219,6 +221,7 @@ fun TrackingListScreen(
 private fun TripTrackingCard(
     trip: Trip,
     route: Route,
+    onView: () -> Unit,
     onTrack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -279,6 +282,16 @@ private fun TripTrackingCard(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedButton(
+                onClick = onView,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("View reminders")
+            }
 
             FilledTonalButton(
                 onClick = onTrack,

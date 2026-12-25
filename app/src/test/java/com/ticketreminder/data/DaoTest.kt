@@ -58,6 +58,13 @@ class DaoTest {
     )
 
     @Test
+    fun newRouteReturnsIdForItsJourney() = runBlocking {
+        val dao = db.appDao()
+        val inserted = dao.upsertRoute(route())
+        assertEquals(dao.observeRoutes().first().single().id, inserted)
+    }
+
+    @Test
     fun upsertRoute_isEmittedByObserveRoutes() = runBlocking {
         val dao = db.appDao()
         dao.upsertRoute(route())

@@ -93,7 +93,7 @@ class WidgetTest {
     private class TestDao(
         private val routes: Map<Long, Route>,
     ) : com.ticketreminder.data.AppDao {
-        override suspend fun upsertRoute(route: Route) = Unit
+        override suspend fun upsertRoute(route: Route) = route.id
         override suspend fun deleteRoute(id: Long) = Unit
         override fun observeRoutes() = kotlinx.coroutines.flow.flowOf(routes.values.toList())
         override suspend fun routeById(id: Long): Route? = routes[id]

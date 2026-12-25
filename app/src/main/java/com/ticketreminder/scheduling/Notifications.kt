@@ -7,9 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.ticketreminder.core.ReminderType
 import com.ticketreminder.core.Reminder
 
@@ -117,7 +115,7 @@ object Notifications {
      *
      * Tap action: opens the deep-link URL in a browser (web fallback; app deep-link added later).
      * Snooze action: re-schedules the reminder for +5 minutes via AlarmReceiver.
-     * Dismiss action: marks the reminder as FIRED and cancels any snooze alarm.
+     * Dismiss action: clears the delivered notification.
      */
     fun buildNotification(
         context: Context,
@@ -144,6 +142,12 @@ object Notifications {
             putExtra(EXTRA_TRIP_ID, tripId)
             putExtra(EXTRA_REMINDER_TYPE, reminder.type.ordinal)
             putExtra(EXTRA_ORIGINAL_REQUEST_CODE, originalRequestCode)
+            putExtra(AlarmReceiver.EXTRA_FIRE_AT_MILLIS, reminder.fireAt.toInstant().toEpochMilli())
+            putExtra(AlarmReceiver.EXTRA_TITLE, reminder.title)
+            putExtra(AlarmReceiver.EXTRA_BODY, reminder.body)
+            putExtra(AlarmReceiver.EXTRA_DEEP_LINK, reminder.deepLink)
+            putExtra(AlarmReceiver.EXTRA_ROUTE_ID, reminder.routeId)
+            putExtra(AlarmReceiver.EXTRA_JOURNEY_DATE, reminder.journeyDate.toString())
         }
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
@@ -152,7 +156,7 @@ object Notifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // Dismiss -> mark FIRED, cancel snooze if any
+        // Delivery has already recorded FIRED. Dismissing only clears the notification.
         val dismissIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_DISMISS
             putExtra(EXTRA_TRIP_ID, tripId)

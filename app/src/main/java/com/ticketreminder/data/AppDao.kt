@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 interface AppDao {
 
     @Upsert
-    suspend fun upsertRoute(route: Route)
+    suspend fun upsertRoute(route: Route): Long
 
     @Query("DELETE FROM routes WHERE id = :id")
     suspend fun deleteRoute(id: Long)

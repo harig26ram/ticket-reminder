@@ -14,16 +14,22 @@ import com.ticketreminder.core.Clock
 import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderEngine
 import com.ticketreminder.core.ReminderType
-import com.ticketreminder.core.RouteDraft
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.AppDatabase
+import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
+import com.ticketreminder.ui.toDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+
+internal fun Trip.stateFor(type: ReminderType): AlertState = when (type) {
+    ReminderType.ARP -> arpState
+    ReminderType.BOOKING -> bookingState
+    ReminderType.TATKAL -> tatkalState
+    ReminderType.CHART -> chartState
+}
 
 /**
  * Exact alarm scheduler with WorkManager fallback.
@@ -53,6 +59,31 @@ class ExactAlarmScheduler(
 
     private val alarmManager by lazy {
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    }
+
+    /** Save a dated journey once, even if its reminder setup is repeated. */
+    suspend fun saveJourney(route: Route, date: LocalDate): Long = withContext(Dispatchers.IO) {
+        val (tripId, reminders) = appDatabase.withTransaction {
+            val saved = if (route.id == 0L) {
+                route.copy(id = appDao.upsertRoute(route))
+            } else {
+                requireNotNull(appDao.routeById(route.id))
+            }
+            val alerts = ReminderEngine.compute(saved.toDraft(), date, clock)
+            require(alerts.any { it.state == AlertState.PENDING })
+            val existing = appDao.observeTrips().first().find { it.routeId == saved.id && it.journeyDate == date }
+            val id = existing?.id ?: appDao.insertTrip(
+                Trip(
+                    routeId = saved.id,
+                    journeyDate = date,
+                    createdAt = clock.now.toInstant(),
+                    tatkalState = if (saved.tatkalEnabled) AlertState.PENDING else AlertState.SKIPPED,
+                ),
+            )
+            id to alerts.filterNot { existing?.stateFor(it.type) == AlertState.FIRED }
+        }
+        schedule(tripId, reminders)
+        tripId
     }
 
     /**
@@ -189,15 +220,14 @@ class ExactAlarmScheduler(
 
         for (trip in pendingTrips) {
             // Recompute reminders using current clock
-            val route = getRouteDraft(trip)
+            val route = appDao.routeById(trip.routeId)?.toDraft() ?: continue
             val reminders = ReminderEngine.compute(
                 route = route,
                 journeyDate = trip.journeyDate,
                 clock = clock,
             )
 
-            // Schedule non-SKIPPED reminders
-            schedule(trip.id, reminders)
+            schedule(trip.id, reminders.filterNot { trip.stateFor(it.type) == AlertState.FIRED })
         }
     }
 
@@ -297,35 +327,5 @@ class ExactAlarmScheduler(
             }
             appDao.upsertTrip(updatedTrip)
         }
-    }
-
-    /**
-     * Helper to convert Trip to RouteDraft for ReminderEngine.
-     */
-    private suspend fun getRouteDraft(trip: Trip): RouteDraft {
-        // We need to fetch the Route to get the train details
-        val route = appDao.routeById(trip.routeId) ?: return RouteDraft(
-            trainNumber = "UNKNOWN",
-            name = "Unknown Train",
-            fromStationCode = "",
-            toStationCode = "",
-            departureTime = java.time.LocalTime.of(0, 0),
-            arrivalTime = java.time.LocalTime.of(0, 0),
-            travelClass = com.ticketreminder.core.TravelClass.SECOND_SITTING,
-            tatkalEnabled = false,
-            routeId = trip.routeId,
-        )
-
-        return RouteDraft(
-            trainNumber = route.trainNumber,
-            name = route.name,
-            fromStationCode = route.fromStationCode,
-            toStationCode = route.toStationCode,
-            departureTime = route.departureTime,
-            arrivalTime = route.arrivalTime,
-            travelClass = route.travelClass,
-            tatkalEnabled = route.tatkalEnabled,
-            routeId = route.id,
-        )
     }
 }

@@ -1,6 +1,7 @@
 package com.ticketreminder.ui.editor
 
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -53,8 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.core.TravelClass
+import com.ticketreminder.core.AlertState
+import com.ticketreminder.core.Clock
+import com.ticketreminder.core.IST
+import com.ticketreminder.core.ReminderEngine
+import com.ticketreminder.scheduling.ExactAlarmScheduler
+import com.ticketreminder.ui.newtrip.JourneyDateCard
+import com.ticketreminder.ui.newtrip.ReminderPermissions
+import com.ticketreminder.ui.newtrip.ReminderPreview
+import com.ticketreminder.ui.toDraft
+import kotlinx.coroutines.CancellationException
+import java.time.LocalDate
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.TrainSummary
@@ -90,8 +102,6 @@ import com.ticketreminder.ui.theme.MotionMedium
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -113,7 +123,9 @@ private enum class ScheduleLoadState { IDLE, LOADING, LOADED, ERROR }
 @Composable
 fun RouteEditorScreen(
     routeId: Long?,
-    onSaved: () -> Unit,
+    onSaved: (Long?) -> Unit,
+    clock: Clock,
+    scheduler: ExactAlarmScheduler,
     onBack: () -> Unit,
     catalogSource: TrainDataSource,
     appDao: AppDao,
@@ -138,6 +150,10 @@ fun RouteEditorScreen(
     var arrivalPlatform by remember { mutableStateOf<String?>(null) }
     var selectedClass by remember { mutableStateOf<TravelClass?>(TravelClass.SLEEPER) }
     var tatkalEnabled by remember { mutableStateOf(true) }
+    var journeyDate by rememberSaveable(routeId) { mutableStateOf<LocalDate?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = saving) {}
 
     // --- Timetable load state ---
     var scheduleState by remember { mutableStateOf(ScheduleLoadState.IDLE) }
@@ -201,6 +217,7 @@ fun RouteEditorScreen(
         val exact = searchResults.firstOrNull { it.num.equals(typed, ignoreCase = true) }
         when {
             exact != null -> {
+                showDropdown = false
                 trainNumber = exact.num
                 trainName = exact.name
                 fromCode = exact.fromCode
@@ -346,33 +363,49 @@ fun RouteEditorScreen(
 
     // --- Save action ---
     var showErrors by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val draft = if (isValid) {
+        Route(
+            id = routeId ?: 0L,
+            name = name.ifBlank { suggestedName },
+            trainNumber = trainNumber.trim(),
+            fromStationCode = fromCode,
+            toStationCode = toCode,
+            departureTime = requireNotNull(departureTime),
+            arrivalTime = requireNotNull(arrivalTime),
+            travelClass = selectedClass!!,
+            tatkalEnabled = tatkalEnabled,
+            scheduleCached = false,
+            createdAt = routeToEdit?.createdAt ?: clock.now.toInstant(),
+        )
+    } else null
+    val reminders = journeyDate?.let { date ->
+        draft?.let { ReminderEngine.compute(it.toDraft(), date, clock) }
+    }.orEmpty()
+    val canSave = !saving && (journeyDate == null || reminders.any { it.state == AlertState.PENDING })
 
     fun onSaveClick() {
-        if (!isValid || selectedClass == null) {
+        if (draft == null) {
             showErrors = true
             return
         }
-        val dep = departureTime ?: return
-        val arr = arrivalTime ?: return
-        scope.launch(Dispatchers.IO) {
-            val route = Route(
-                id = routeId ?: 0L,
-                name = name.ifBlank { suggestedName },
-                trainNumber = trainNumber.trim(),
-                fromStationCode = fromCode,
-                toStationCode = toCode,
-                departureTime = dep,
-                arrivalTime = arr,
-                travelClass = selectedClass!!,
-                tatkalEnabled = tatkalEnabled,
-                scheduleCached = false,
-                createdAt = Instant.now(),
-            )
-            appDao.upsertRoute(route)
-            withContext(Dispatchers.Main) {
-                snackbarHostState.showSnackbar("Route saved")
-                onSaved()
+        if (!canSave) return
+        val date = journeyDate
+        saving = true
+        scope.launch {
+            try {
+                val tripId = if (date != null) {
+                    scheduler.saveJourney(draft, date)
+                } else {
+                    appDao.upsertRoute(draft)
+                    null
+                }
+                onSaved(tripId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                saveError = "Couldn’t save. Check the date and try again."
+            } finally {
+                saving = false
             }
         }
     }
@@ -383,12 +416,13 @@ fun RouteEditorScreen(
         TopAppBar(
             title = { Text(if (routeId != null) "Edit Route" else "New Route") },
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, enabled = !saving) {
                     Icon(Icons.Default.Close, contentDescription = "Back")
                 }
             },
             actions = {
                 TextButton(
+                    enabled = canSave,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         onSaveClick()
@@ -403,7 +437,7 @@ fun RouteEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Default.Save, contentDescription = null)
-                        Text("Save")
+                        Text(if (routeId == null && journeyDate == null) "Route only" else "Save")
                     }
                 }
             },
@@ -412,7 +446,7 @@ fun RouteEditorScreen(
             ),
         )
 
-        SnackbarHost(hostState = snackbarHostState)
+        saveError?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }
 
         Column(
             modifier = Modifier
@@ -614,6 +648,21 @@ fun RouteEditorScreen(
                 )
             }
 
+            if (routeId == null) {
+                JourneyDateCard(
+                    journeyDate, clock.now.withZoneSameInstant(IST).toLocalDate(), fromCode,
+                    onDate = { journeyDate = it; saveError = null }, enabled = !saving,
+                )
+                if (journeyDate == null) {
+                    Text("Choose a date for booking alerts. Saving without a date saves only the route.",
+                        style = MaterialTheme.typography.bodySmall)
+                } else {
+                    TextButton(enabled = !saving, onClick = { journeyDate = null; saveError = null }) {
+                        Text("Clear date")
+                    }
+                }
+            }
+
             // --- Read-only timetable (stations + times depend on the train) ---
             TimetableCard(
                 trainNumber = trainNumber,
@@ -730,29 +779,22 @@ fun RouteEditorScreen(
                 }
             }
 
-            // --- Booking reminders ---
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("General booking reminder", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Always on: reminder 60 days before journey (IRCTC opens 8:00 AM IST).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
             // --- Tatkal Toggle (full-width card, never clips off-screen) ---
             TatkalCard(
                 enabled = tatkalEnabled,
                 onToggle = { tatkalEnabled = !tatkalEnabled },
             )
 
+            if (routeId == null) {
+                ReminderPreview(reminders, clock)
+                if (journeyDate != null) ReminderPermissions(reminders)
+                Button(
+                    onClick = ::onSaveClick, enabled = canSave && isValid,
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp),
+                ) {
+                    Text(if (journeyDate != null) "Save & set reminders" else "Save route only")
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
         }
     }

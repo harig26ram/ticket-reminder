@@ -701,7 +701,7 @@ private fun RoutesBottomSheet(
 }
 
 /**
- * Compact route card in the bottom sheet: edit on tap, add trip, track live.
+ * Compact route card in the bottom sheet: edit on tap, set reminders, track live.
  */
 @Composable
 private fun HomeRouteCard(
@@ -765,12 +765,13 @@ private fun HomeRouteCard(
                 )
             }
 
-            FilledTonalIconButton(onClick = onNewTrip) {
-                Icon(Icons.Filled.Add, contentDescription = "New trip")
-            }
             FilledTonalIconButton(onClick = onTrack) {
                 Icon(Icons.Filled.Place, contentDescription = "Track live")
             }
         }
+        SetRemindersButton(
+            onClick = onNewTrip,
+            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+        )
     }
 }

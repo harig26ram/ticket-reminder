@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.ticketreminder.scheduling.Notifications.createChannels(this)
         enableEdgeToEdge()
         setContent {
             val themeModeName by container.themeMode.collectAsStateWithLifecycle()

@@ -38,12 +38,13 @@
             android:name=".scheduling.AlarmReceiver"
             android:exported="false" />
 
-        <!-- BootReceiver: re-schedules all pending alarms on boot -->
+        <!-- Re-arm pending reminders on reboot or when exact alarms become available. -->
         <receiver
             android:name=".scheduling.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
