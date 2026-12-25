@@ -2,7 +2,9 @@ package com.ticketreminder.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,8 @@ import java.io.File
 /** UI state for the update flow. */
 data class UpdateState(
     val isChecking: Boolean = false,
+    val includeTests: Boolean = false,
+    val checkMessage: String? = null,
     val updateInfo: UpdateInfo? = null,
     val showDialog: Boolean = false,
     val downloadProgress: Float? = null,
@@ -26,7 +30,7 @@ data class UpdateState(
  * Orchestrates the update flow: check → dialog → download → install.
  *
  * - [checkOnLaunch]: non-blocking check on app start (guarded against re-entry).
- * - [checkManual]: manual check from Settings, reports result via callback.
+ * - [checkManual]: manual check from Settings, even after choosing Later.
  * - [startDownload]: downloads APK and triggers system installer.
  * - Dismissal is persisted per-version in SharedPreferences.
  */
@@ -36,7 +40,9 @@ class UpdateCoordinator(
     private val prefs: android.content.SharedPreferences,
     private val scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(UpdateState())
+    private val _state = MutableStateFlow(UpdateState(
+        includeTests = prefs.getBoolean(PREF_INCLUDE_TESTS, com.ticketreminder.BuildConfig.TEST_UPDATES),
+    ))
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private val downloader = ApkDownloader(context)
@@ -46,41 +52,42 @@ class UpdateCoordinator(
     fun checkOnLaunch() {
         if (hasCheckedOnLaunch) return
         hasCheckedOnLaunch = true
-
-        scope.launch {
-            _state.value = _state.value.copy(isChecking = true)
-            val updateInfo = withContext(Dispatchers.IO) {
-                checker.checkForUpdate(currentVersion())
-            }
-            _state.value = _state.value.copy(isChecking = false)
-
-            if (updateInfo != null && !isDismissed(updateInfo.version)) {
-                _state.value = _state.value.copy(
-                    updateInfo = updateInfo,
-                    showDialog = true,
-                )
-            }
-        }
+        check(manual = false)
     }
 
-    /** Manual check from Settings. Reports result via [onResult] on main thread. */
-    fun checkManual(onResult: (UpdateInfo?) -> Unit) {
-        scope.launch {
-            _state.value = _state.value.copy(isChecking = true, error = null)
-            val updateInfo = withContext(Dispatchers.IO) {
-                checker.checkForUpdate(currentVersion())
-            }
-            _state.value = _state.value.copy(isChecking = false, updateInfo = updateInfo)
+    fun checkManual() = check(manual = true)
 
-            if (updateInfo != null && !isDismissed(updateInfo.version)) {
-                _state.value = _state.value.copy(showDialog = true)
-            }
-            onResult(updateInfo)
+    fun setIncludeTests(enabled: Boolean) {
+        if (_state.value.isChecking || _state.value.isDownloading) return
+        prefs.edit().putBoolean(PREF_INCLUDE_TESTS, enabled).apply()
+        _state.value = UpdateState(includeTests = enabled)
+    }
+
+    private fun check(manual: Boolean) {
+        val state = _state.value
+        if (state.isChecking || state.isDownloading) return
+        _state.value = UpdateState(isChecking = true, includeTests = state.includeTests)
+        scope.launch {
+            val result = checker.checkForUpdate(currentVersion(), state.includeTests)
+            val info = result.update
+            val show = info != null && (manual || !isDismissed(info.version))
+            _state.value = UpdateState(
+                includeTests = state.includeTests,
+                updateInfo = info,
+                showDialog = show,
+                checkMessage = when {
+                    !manual -> null
+                    result.error != null -> result.error
+                    info != null -> "Version ${info.version} is available."
+                    else -> "You're up to date."
+                },
+            )
         }
     }
 
     /** Downloads the APK and triggers the system installer. */
     fun startDownload() {
+        if (_state.value.isDownloading) return
         val info = _state.value.updateInfo ?: return
         _state.value = _state.value.copy(
             isDownloading = true,
@@ -89,22 +96,31 @@ class UpdateCoordinator(
         )
 
         scope.launch {
-            val file = downloader.download(info.apkUrl) { progress ->
+            val file = downloader.download(info.apkUrl, info.digest) { progress ->
                 _state.value = _state.value.copy(downloadProgress = progress)
             }
 
-            if (file != null) {
+            if (file != null && isUpgrade(file)) {
+                try {
+                    triggerInstall(file)
+                } catch (_: RuntimeException) {
+                    _state.value = _state.value.copy(
+                        isDownloading = false, downloadProgress = null,
+                        error = "Couldn’t open the installer. Allow app installs from Ticket Reminder in Android settings.",
+                    )
+                    return@launch
+                }
                 _state.value = _state.value.copy(
                     isDownloading = false,
                     downloadProgress = null,
                     showDialog = false,
                 )
-                triggerInstall(file)
             } else {
+                file?.delete()
                 _state.value = _state.value.copy(
                     isDownloading = false,
                     downloadProgress = null,
-                    error = "Download failed. Tap Update to retry.",
+                    error = "Couldn’t download or verify this update. Tap Update to retry.",
                 )
             }
         }
@@ -128,6 +144,21 @@ class UpdateCoordinator(
     private fun currentVersion(): String =
         com.ticketreminder.BuildConfig.VERSION_NAME
 
+    // Compare the original signers on every supported API. Android verifies the APK again on install.
+    @Suppress("DEPRECATION")
+    private suspend fun isUpgrade(file: File): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val manager = context.packageManager
+            val installed = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            val apk = manager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNATURES)
+            apk != null && apk.packageName == context.packageName &&
+                PackageInfoCompat.getLongVersionCode(apk) > PackageInfoCompat.getLongVersionCode(installed) &&
+                !installed.signatures.isNullOrEmpty() && installed.signatures?.toSet() == apk.signatures?.toSet()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun triggerInstall(file: File) {
         val uri = FileProvider.getUriForFile(
             context,
@@ -143,6 +174,7 @@ class UpdateCoordinator(
     }
 
     companion object {
+        private const val PREF_INCLUDE_TESTS = "include_test_updates"
         private const val PREF_DISMISSED_VERSION = "dismissed_update_version"
     }
 }

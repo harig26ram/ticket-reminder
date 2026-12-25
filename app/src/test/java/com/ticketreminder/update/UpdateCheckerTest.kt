@@ -21,15 +21,70 @@ class UpdateCheckerTest {
          "assets":[$assets],"id":123}
     """
 
-    private suspend fun check(body: String, status: Int = 200): UpdateInfo? {
+    private fun testRelease(version: String = "1.2.7", draft: Boolean = false): String {
+        val name = "ticket-reminder-v$version-test.apk"
+        val url = "https://github.com/example/reminder/releases/download/test-$version/$name"
+        return """{"tag_name":"test-$version","prerelease":true,"draft":$draft,"body":null,
+            "assets":[{"name":"$name","state":"uploaded","browser_download_url":"$url"}]}"""
+    }
+
+    private suspend fun check(body: String, status: Int = 200) = result(body, status).update
+
+    private suspend fun result(
+        body: String,
+        status: Int = 200,
+        includeTests: Boolean = true,
+        current: String = "1.2.2",
+    ): UpdateCheckResult {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
-            assertEquals("https://api.github.com/repos/example/reminder/releases/latest", request.url.toString())
+            assertEquals("https://api.github.com/repos/example/reminder/releases", request.url.toString())
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
-                .code(status).message("").body(body.toResponseBody()).build()
+                .code(status).message("").body("[$body]".toResponseBody()).build()
         }.build()
         return UpdateChecker(client, Json { ignoreUnknownKeys = true }, "example/reminder")
-            .checkForUpdate("1.2.2")
+            .checkForUpdate(current, includeTests)
+    }
+
+    @Test
+    fun selectsNewestTestApkByNumberFromThePublishedList() = runBlocking {
+        val feed = listOf(testRelease("2.0.0", draft = true), testRelease("1.2.7"),
+            testRelease("1.2.10"), testRelease("1.2.9")).joinToString()
+        assertEquals("test-1.2.10", check(feed)?.tag)
+    }
+
+    @Test
+    fun ignoresAssetsOutsideThisRepositoryOrAttachedToTheWrongTag() = runBlocking {
+        assertNull(check(release(assets = apk.replace("example/reminder", "example/other"))))
+        assertNull(check(release(assets = apk.replace("v1.10.0", "v1.0.1"))))
+    }
+
+    @Test
+    fun stableChannelExcludesTestsAndTestChannelCanMoveToANewerStableRelease() = runBlocking {
+        val feed = testRelease("1.11.0") + "," + release()
+        assertEquals("v1.10.0", result(feed, includeTests = false).update?.tag)
+        assertEquals("test-1.11.0", result(feed).update?.tag)
+        assertEquals("v1.10.0", result(testRelease() + "," + release()).update?.tag)
+        assertNull(result(testRelease(), includeTests = false).update)
+    }
+
+    @Test
+    fun installedTestIsCurrentAndNewerBuildIsDiscoverable() = runBlocking {
+        val same = result(testRelease(), current = "1.2.7")
+        assertNull(same.error)
+        assertNull(same.update)
+        assertEquals("test-1.2.8", result(testRelease("1.2.8"), current = "1.2.7").update?.tag)
+        assertEquals("test-1.2.9", result(testRelease("1.2.9"), current = "1.2.8").update?.tag)
+    }
+
+    @Test
+    fun failuresAndMissingApksAreDistinctFromCurrentVersion() = runBlocking {
+        for (status in listOf(403, 404, 429, 500)) {
+            org.junit.Assert.assertNotNull(result(release(), status).error)
+        }
+        org.junit.Assert.assertNotNull(result("{").error)
+        org.junit.Assert.assertNotNull(result(release(assets = notes)).error)
+        org.junit.Assert.assertNotNull(result(testRelease().replace("uploaded", "starter")).error)
     }
 
     @Test

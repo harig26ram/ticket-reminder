@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
@@ -83,9 +86,7 @@ fun SettingsScreen(
     // Exact alarm granted state
     val exactAlarmGranted = remember { mutableStateOf(permissionGate.canScheduleExact(context)) }
 
-    // Update check state
-    var checkingForUpdates by remember { mutableStateOf(false) }
-    var updateCheckResult by remember { mutableStateOf<String?>(null) }
+    val updates by updateCoordinator.state.collectAsStateWithLifecycle()
 
     // Refresh permission state when screen becomes visible
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -363,28 +364,25 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Include test releases", modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = updates.includeTests,
+                            onCheckedChange = updateCoordinator::setIncludeTests,
+                            enabled = !updates.isChecking && !updates.isDownloading,
+                        )
+                    }
                     androidx.compose.material3.Button(
-                        onClick = {
-                            checkingForUpdates = true
-                            updateCheckResult = null
-                            updateCoordinator.checkManual { info ->
-                                checkingForUpdates = false
-                                updateCheckResult = if (info != null) {
-                                    "Version ${info.version} is available!"
-                                } else {
-                                    "You're up to date."
-                                }
-                            }
-                        },
-                        enabled = !checkingForUpdates,
+                        onClick = updateCoordinator::checkManual,
+                        enabled = !updates.isChecking && !updates.isDownloading,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = if (checkingForUpdates) "Checking..." else "Check for updates",
+                            text = if (updates.isChecking) "Checking..." else "Check for updates",
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                    updateCheckResult?.let { result ->
+                    updates.checkMessage?.let { result ->
                         Text(
                             text = result,
                             style = MaterialTheme.typography.bodySmall,

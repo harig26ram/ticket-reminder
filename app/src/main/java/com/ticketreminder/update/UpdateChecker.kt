@@ -1,5 +1,6 @@
 package com.ticketreminder.update
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -14,14 +15,18 @@ import java.util.concurrent.TimeUnit
 @Serializable
 data class GitHubRelease(
     @SerialName("tag_name") val tagName: String,
-    val body: String = "",
+    val body: String? = null,
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
     val assets: List<GitHubAsset> = emptyList(),
-    @SerialName("published_at") val publishedAt: String = "",
+    @SerialName("published_at") val publishedAt: String? = null,
 )
 
 @Serializable
 data class GitHubAsset(
     val name: String,
+    val state: String = "uploaded",
+    val digest: String? = null,
     @SerialName("browser_download_url") val browserDownloadUrl: String,
 )
 
@@ -32,14 +37,12 @@ data class UpdateInfo(
     val releaseNotes: String,
     val apkUrl: String,
     val publishedAt: String,
+    val digest: String? = null,
 )
 
-/**
- * Checks GitHub Releases for a newer version than [currentVersion].
- *
- * Returns `null` when: no releases exist (404), rate-limited (403),
- * network error, malformed tag, no APK asset, or already up to date.
- */
+data class UpdateCheckResult(val update: UpdateInfo? = null, val error: String? = null)
+
+/** GitHub's latest endpoint excludes prereleases. Check both channels in one request. */
 class UpdateChecker(
     client: OkHttpClient,
     private val json: Json,
@@ -47,52 +50,84 @@ class UpdateChecker(
 ) {
     /** Dedicated client with shorter timeout for fast-fail on launch check. */
     private val checkClient = client.newBuilder()
+        .followSslRedirects(false)
+        .callTimeout(15, TimeUnit.SECONDS)
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
 
-    suspend fun checkForUpdate(currentVersion: String): UpdateInfo? =
+    suspend fun checkForUpdate(currentVersion: String, includeTests: Boolean): UpdateCheckResult =
         withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("https://api.github.com/repos/$repo/releases")
+                .header("Accept", "application/vnd.github+json")
+                .build()
             try {
-                val request = Request.Builder()
-                    .url("https://api.github.com/repos/$repo/releases/latest")
-                    .header("Accept", "application/vnd.github.v3+json")
-                    .build()
-
                 checkClient.newCall(request).execute().use { response ->
-                    // 404 = no releases yet, 403 = rate-limited → treat as no update
-                    if (response.code == 404 || response.code == 403) return@withContext null
-                    if (!response.isSuccessful) return@withContext null
-
-                    val body = response.body?.string() ?: return@withContext null
-                    val release = json.decodeFromString<GitHubRelease>(body)
-
-                    val version = release.tagName.removePrefix("v")
-                    if (!isNewer(version, currentVersion)) return@withContext null
-
-                    val apkAsset = release.assets.find { asset ->
-                        asset.name.endsWith(".apk", ignoreCase = true) &&
-                            !asset.name.contains("debug", ignoreCase = true) &&
-                            asset.browserDownloadUrl.toHttpUrlOrNull()?.isHttps == true
+                    if (!response.isSuccessful) {
+                        val message = when (response.code) {
+                            403, 429 -> "GitHub limited update checks. Please try again later."
+                            else -> "Couldn’t check GitHub for updates (HTTP ${response.code}). Try again later."
+                        }
+                        return@withContext UpdateCheckResult(error = message)
                     }
-                        ?: return@withContext null
-
-                    UpdateInfo(
-                        version = version,
-                        tag = release.tagName,
-                        releaseNotes = release.body,
-                        apkUrl = apkAsset.browserDownloadUrl,
-                        publishedAt = release.publishedAt,
-                    )
+                    val body = response.body?.string().orEmpty()
+                    select(json.decodeFromString<List<GitHubRelease>>(body), currentVersion, includeTests)
                 }
-            } catch (_: Exception) {
-                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: java.io.IOException) {
+                UpdateCheckResult(error = "Couldn’t reach GitHub. Check your connection and try again.")
+            } catch (_: kotlinx.serialization.SerializationException) {
+                UpdateCheckResult(error = "Couldn’t read the GitHub release list. Try again later.")
             }
         }
 
+    private fun select(
+        releases: List<GitHubRelease>,
+        current: String,
+        includeTests: Boolean,
+    ): UpdateCheckResult {
+        var best: UpdateInfo? = null
+        var foundChannel = false
+        var missingApk = false
+        for (release in releases) {
+            if (release.draft) continue
+            val tag = release.tagName
+            val version = when {
+                release.prerelease && includeTests && tag.startsWith("test-") -> tag.removePrefix("test-")
+                !release.prerelease -> tag.removePrefix("v")
+                else -> continue
+            }
+            if (!version.matches(VERSION)) continue
+            foundChannel = true
+            if (!isNewer(version, best?.version ?: current)) continue
+            val asset = release.assets.firstOrNull { asset ->
+                val url = asset.browserDownloadUrl.toHttpUrlOrNull()
+                asset.state == "uploaded" && asset.name.endsWith(".apk", ignoreCase = true) &&
+                    !asset.name.contains("debug", ignoreCase = true) &&
+                    !asset.name.contains("androidTest", ignoreCase = true) &&
+                    !asset.name.contains("unsigned", ignoreCase = true) &&
+                    url?.isHttps == true && url.toString() == "https://github.com/$repo/releases/download/$tag/${asset.name}"
+            }
+            if (asset == null) {
+                missingApk = true
+                continue
+            }
+            best = UpdateInfo(version, tag, release.body.orEmpty(), asset.browserDownloadUrl,
+                release.publishedAt.orEmpty(), asset.digest)
+        }
+        return when {
+            best != null -> UpdateCheckResult(update = best)
+            missingApk -> UpdateCheckResult(error = "A newer version has no installable APK yet. Check again later.")
+            !foundChannel -> UpdateCheckResult(error = if (includeTests) "No releases published yet."
+                else "No stable releases yet. Enable test releases to check previews.")
+            else -> UpdateCheckResult()
+        }
+    }
+
     /** Numeric per-component semver comparison. Malformed input → false. */
     private fun isNewer(remote: String, local: String): Boolean {
-        if (remote.any { it !in '0'..'9' && it != '.' }) return false
         val remoteParts = remote.split(".").map { it.toIntOrNull() ?: return false }
         val localParts = local.split(".").map { it.toIntOrNull() ?: return false }
         for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
@@ -102,5 +137,8 @@ class UpdateChecker(
             if (r < l) return false
         }
         return false
+    }
+    private companion object {
+        val VERSION = Regex("""[0-9]{1,9}(?:\.[0-9]{1,9})*""")
     }
 }

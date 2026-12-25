@@ -42,6 +42,8 @@ android {
         versionName = "1.2.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
+        // Only APKs built with -PtestUpdates=true opt in to previews by default.
+        buildConfigField("boolean", "TEST_UPDATES", providers.gradleProperty("testUpdates").orNull.toBoolean().toString())
         buildConfigField("String", "RAILRADAR_API_KEY", "\"${railRadarApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
