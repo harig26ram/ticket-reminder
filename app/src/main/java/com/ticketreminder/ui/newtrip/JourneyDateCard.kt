@@ -38,9 +38,10 @@ internal fun JourneyDateCard(
     origin: String,
     onDate: (LocalDate) -> Unit,
     enabled: Boolean = true,
+    allowPast: Boolean = false,
 ) {
     val context = LocalContext.current
-    val initial = date?.coerceAtLeast(today) ?: today
+    val initial = if (allowPast) date ?: today else date?.coerceAtLeast(today) ?: today
     Card(
         onClick = {
             DatePickerDialog(
@@ -49,7 +50,7 @@ internal fun JourneyDateCard(
                 initial.year, initial.monthValue - 1, initial.dayOfMonth,
             ).apply {
                 // DatePicker reads milliseconds in the device zone. Preserve the IST calendar date.
-                datePicker.minDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                if (!allowPast) datePicker.minDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }.show()
         },
         modifier = Modifier.fillMaxWidth(),

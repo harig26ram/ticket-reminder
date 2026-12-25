@@ -45,6 +45,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ticketreminder.core.Clock
+import com.ticketreminder.BookingShare
+import com.ticketreminder.BookingShareModel
+import com.ticketreminder.core.BookingConfirmation
+import com.ticketreminder.ui.booking.BookingImportHost
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.Route
 import com.ticketreminder.datasource.TrainDataSource
@@ -127,8 +131,9 @@ private val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Exi
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavHost(
+internal fun AppNavHost(
     container: AppContainer,
+    shares: BookingShareModel,
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
@@ -144,7 +149,7 @@ fun AppNavHost(
     val permissionGate: PermissionGate = container.permissionGate
 
     // Observe routes from DAO
-    val routes by appDao.observeRoutes().collectAsStateWithLifecycle(initialValue = emptyList())
+    val routes by remember(appDao) { appDao.observeRoutes() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Onboarding done flag
     val onboardingDone by remember {
@@ -292,7 +297,7 @@ fun AppNavHost(
                 popExitTransition = tabExit,
             ) {
                 // Observe trips
-                val trips by appDao.observeTrips().collectAsStateWithLifecycle(initialValue = emptyList())
+                val trips by remember(appDao) { appDao.observeTrips() }.collectAsStateWithLifecycle(initialValue = emptyList())
                 val recentTrains = remember {
                     prefs.getString("recent_tracked_trains", "")?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList()
                 }
@@ -301,6 +306,8 @@ fun AppNavHost(
                     today = clock.trackingDay(),
                     routes = routes,
                     trips = trips,
+                    appDao = appDao,
+                    onAddBooking = { shares.pending = BookingShare(BookingConfirmation(null, null, null)) },
                     recentTrains = recentTrains,
                     onOpenRadar = { navController.navigate("trainRadar") },
                     onViewTrip = { tripId -> navController.navigate("tripDetail/$tripId") },
@@ -491,7 +498,19 @@ fun AppNavHost(
 
     // Update dialog overlay — observes coordinator state
     val updateState by container.updateCoordinator.state.collectAsStateWithLifecycle()
-    if (updateState.showDialog) {
+    val incoming = shares.pending
+    if (incoming != null && currentRoute != null && currentRoute != "onboarding") {
+        androidx.compose.runtime.key(incoming) {
+            BookingImportHost(
+                container, incoming.details,
+                onClose = { shares.pending = null },
+                onSaved = { tripId ->
+                    shares.pending = null
+                    navController.navigate("tripDetail/$tripId") { launchSingleTop = true }
+                },
+            )
+        }
+    } else if (updateState.showDialog && incoming == null) {
         UpdateDialog(
             state = updateState,
             onUpdate = { container.updateCoordinator.startDownload() },

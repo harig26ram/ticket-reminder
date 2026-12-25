@@ -1,9 +1,11 @@
 package com.ticketreminder
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.data.AppContainer
@@ -19,16 +21,24 @@ import com.ticketreminder.ui.theme.ThemeMode
 class MainActivity : ComponentActivity() {
 
     private val container: AppContainer by lazy { AppContainer(this) }
+    private val shares by viewModels<BookingShareModel>()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeBookingShare(intent)?.let { shares.pending = it }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val incoming = takeBookingShare(intent)
+        if (savedInstanceState == null) shares.pending = incoming
         com.ticketreminder.scheduling.Notifications.createChannels(this)
         enableEdgeToEdge()
         setContent {
             val themeModeName by container.themeMode.collectAsStateWithLifecycle()
             val themeMode = runCatching { ThemeMode.valueOf(themeModeName) }.getOrDefault(ThemeMode.SYSTEM)
             AppTheme(themeMode = themeMode) {
-                AppNavHost(container = container)
+                AppNavHost(container = container, shares = shares)
             }
         }
         // Non-blocking update check on launch

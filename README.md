@@ -34,13 +34,13 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 ```powershell
 .\gradlew.bat test
 ```
-191 unit tests pass (103 debug + 88 release). The 4 Compose UI test classes (`OnboardingScreenTest`, `RoutesScreenBannerTest`, `SettingsScreenTest`, `TripDetailScreenTest`) run in the debug variant only — the release test sandbox can't launch `androidx.activity.ComponentActivity` (see the `testReleaseUnitTest` filter in `app/build.gradle.kts`).
+The suite runs logic and Room tests in both build variants. Compose UI tests run in debug because the release test sandbox cannot launch `androidx.activity.ComponentActivity`. Per-variant reports are in `app/build/reports/tests/`.
 
 ### Lint
 ```powershell
 .\gradlew.bat lint
 ```
-0 errors, 48 warnings, 3 hints (all acceptable).
+Check `app/build/reports/lint-results-debug.html` for errors, warnings, and hints.
 
 ## Install Steps
 
@@ -53,7 +53,17 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 
 On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
 
-Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. The app does not store your PNR or automatically update ticket status.
+Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
+
+## Track and import bookings
+
+1. Go to **Track → Your trips**. Tap **Booking status** on a trip, choose Planned, Booked, Confirmed, RAC, Waitlisted, Cancelled, or Completed, and tap **Save status**. Choose **Past trips** for earlier journeys.
+2. To record a ticket without setting alarms, use **Add booking**. Choose a saved route or add a new one. Each route and departure date has its own status.
+3. To import, select one confirmation as **plain text** in your messaging or mail app and choose **Share → Ticket Reminder**. Review the train, class, date at the originating station and status before saving. For mixed passenger statuses, choose the status you want to track for that journey.
+
+For a test, share `Trn:20602, DOJ:21-03-27, Class:SL, P1-RAC/3`. The review should suggest train 20602, 21 March 2027, Sleeper and RAC. English text is supported. PDFs and screenshots are outside this import flow.
+
+The app parses shared text on the device. It saves no message, passenger names or PNR and requests no inbox access. Adding a new route uses the normal timetable lookup by train number. Updating a record leaves existing alarms unchanged. New booking records start without alarms. A status change does not book, cancel or check a ticket with IRCTC.
 
 ## Permissions Rationale
 
@@ -139,7 +149,7 @@ No other activities, receivers, services, or providers declared.
 
 | Artifact | Size | Notes |
 |----------|------|-------|
-| `app-release.apk` | **3.0 MB** | Signed, minified, shrinkResources=true. Assets (catalog) dominate size. |
+| `app-release.apk` | ~46 MB | Signed, minified, shrinkResources=true. |
 | `app-release.aab` | Not generated | Bundle can be built with `bundleRelease` if needed. |
 
 ## Follow-ups

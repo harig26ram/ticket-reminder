@@ -60,6 +60,7 @@ import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.toDraft
 import com.ticketreminder.ui.newtrip.ReminderPermissions
+import com.ticketreminder.ui.booking.BookingStatusField
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -132,16 +133,12 @@ fun TripDetailScreen(
     }
 
     // Countdown ticker — ticks every second via LaunchedEffect
-    val tick = remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            try {
+    val tick = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
                 kotlinx.coroutines.delay(1000)
                 tick.value++
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Ignore other exceptions, continue ticking
             }
         }
     }
@@ -227,17 +224,23 @@ fun TripDetailScreen(
             ),
         )
 
-        if (mergedReminders.any { it.state == AlertState.SCHEDULED }) {
-            ReminderPermissions(mergedReminders)
-        }
         // Timeline
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(mergedReminders) { reminder ->
+            item { BookingStatusField(currentTrip, appDao) }
+            if (mergedReminders.any { it.state == AlertState.SCHEDULED }) {
+                item { ReminderPermissions(mergedReminders) }
+            }
+            val noAlerts = mergedReminders.all { it.state == AlertState.SKIPPED } &&
+                mergedReminders.any { it.fireAt.isAfter(clock.now) }
+            if (noAlerts) {
+                item { Text("No alarms set. To add reminders, choose this route and date under Routes.") }
+            }
+            items(if (noAlerts) emptyList() else mergedReminders) { reminder ->
                 val idx = mergedReminders.indexOf(reminder)
                 val countdown = countdownStrings.value[idx]
                 val icon = reminderIcons[reminder.type] ?: Icons.Default.Schedule
@@ -320,8 +323,8 @@ fun TripDetailCard(
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Header: icon + type label + state badge
             Row(
@@ -330,7 +333,7 @@ fun TripDetailCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(28.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

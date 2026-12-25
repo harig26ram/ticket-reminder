@@ -5,6 +5,7 @@ import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +14,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.ticketreminder.core.AlertState
+import com.ticketreminder.core.BookingConfirmationParser
+import com.ticketreminder.core.BookingStatus
+import com.ticketreminder.data.recordBooking
 import com.ticketreminder.core.IST
 import com.ticketreminder.core.TravelClass
 import com.ticketreminder.core.fixedClock
@@ -79,7 +83,7 @@ class JourneyReminderTest {
         }
     }
 
-    @Test fun newRouteAndJourneyAreSavedTogetherWithTheGeneratedId() {
+    private fun testCatalog(): BundledCatalogSource {
         val catalog = BundledCatalogSource(db.catalogDao(), db.scheduleDao())
         runBlocking {
             db.catalogDao().insertTrains(listOf(
@@ -90,6 +94,11 @@ class JourneyReminderTest {
                 Stop("MAS", "Chennai", route.arrivalTime, null, 1, 0),
             )))
         }
+        return catalog
+    }
+
+    @Test fun newRouteAndJourneyAreSavedTogetherWithTheGeneratedId() {
+        val catalog = testCatalog()
         var savedId: Long? = null
         ui.setContent {
             RouteEditorScreen(
@@ -107,6 +116,30 @@ class JourneyReminderTest {
         assertEquals("20602", runBlocking { db.appDao().routeById(trip.routeId)!!.trainNumber })
         assertEquals(LocalDate.of(2027, 3, 21), trip.journeyDate)
         assertEquals(AlertState.SCHEDULED, trip.bookingState)
+    }
+
+    @Test fun sharedTextFillsAnUnseenRouteWithItsDateAndStatusWithoutAddingAlarms() {
+        val catalog = testCatalog()
+        val details = requireNotNull(BookingConfirmationParser.parse("Trn:20602,DOJ:21-03-27,Class:SL,P1-RAC/3"))
+        var savedId: Long? = null
+        ui.setContent {
+            RouteEditorScreen(
+                routeId = null, onSaved = { savedId = it }, clock = clock, scheduler = scheduler,
+                onBack = {}, catalogSource = catalog, appDao = db.appDao(), scheduleSource = catalog,
+                booking = details, recordBooking = { route, date, status ->
+                    db.recordBooking(route, date, status, Instant.EPOCH)
+                },
+            )
+        }
+        ui.mainClock.advanceTimeBy(600)
+        ui.onNodeWithText("RAC").assertIsSelected()
+        ui.onNodeWithText("Save booking").performScrollTo().performClick()
+        ui.waitUntil(10000) { savedId != null }
+        val saved = runBlocking { db.appDao().observeTrip(savedId!!).first()!! }
+        assertEquals(BookingStatus.RAC, saved.bookingStatus)
+        assertEquals(LocalDate.of(2027, 3, 21), saved.journeyDate)
+        assertEquals("20602", runBlocking { db.appDao().routeById(saved.routeId)!!.trainNumber })
+        assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)!!).scheduledAlarms.isEmpty())
     }
 
     @Test fun repeatedSaveKeepsOneJourneyAndOneSetOfAlarms() = runBlocking {

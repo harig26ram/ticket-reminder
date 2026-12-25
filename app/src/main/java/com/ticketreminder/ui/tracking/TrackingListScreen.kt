@@ -18,6 +18,9 @@ import com.ticketreminder.core.Clock
 import com.ticketreminder.core.IST
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
+import com.ticketreminder.data.AppDao
+import com.ticketreminder.ui.booking.BookingStatusField
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.LocalDate
 
 internal fun Clock.trackingDay(): LocalDate = now.withZoneSameInstant(IST).toLocalDate()
@@ -35,6 +38,8 @@ fun TrackingListScreen(
     today: LocalDate,
     routes: List<Route>,
     trips: List<Trip>,
+    appDao: AppDao,
+    onAddBooking: () -> Unit,
     recentTrains: List<String> = emptyList(),
     onOpenRadar: () -> Unit,
     onViewTrip: (Long) -> Unit,
@@ -48,9 +53,13 @@ fun TrackingListScreen(
     val journeyDate = editedDate ?: today.toString()
     var trainError by remember { mutableStateOf<String?>(null) }
 
-    val activeTrips = trips.filter { trip ->
-        trip.journeyDate >= today.minusDays(1)
-    }.sortedBy { it.journeyDate }
+    val routeById = remember(routes) { routes.associateBy { it.id } }
+    var history by rememberSaveable { mutableStateOf(false) }
+    val activeTrips = remember(trips, today, history) {
+        val cutoff = today.minusDays(1)
+        if (history) trips.filter { it.journeyDate < cutoff }.sortedByDescending { it.journeyDate }
+        else trips.filter { it.journeyDate >= cutoff }.sortedBy { it.journeyDate }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -139,7 +148,7 @@ fun TrackingListScreen(
 
                     if (recentTrains.isNotEmpty()) {
                         Text("Recent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             recentTrains.take(4).forEach { t ->
                                 AssistChip(
                                     onClick = { trainNumber = t },
@@ -171,6 +180,21 @@ fun TrackingListScreen(
             }
         }
 
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onAddBooking, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.ConfirmationNumber, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add booking")
+                }
+                Text("To import, open your confirmation text and choose Share → Ticket Reminder.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !history, onClick = { history = false }, label = { Text("Current") })
+                    FilterChip(selected = history, onClick = { history = true }, label = { Text("Past trips") })
+                }
+            }
+        }
         if (activeTrips.isEmpty()) {
             item {
                 Card(
@@ -188,10 +212,10 @@ fun TrackingListScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("No active trips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(if (history) "No past trips" else "No active trips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Use quick track above, or create a trip for reminders + tracking.",
+                            if (history) "Earlier journeys will appear here." else "Add a booking or set reminders for a future journey.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -200,10 +224,11 @@ fun TrackingListScreen(
             }
         } else {
             items(activeTrips, key = { it.id }) { trip ->
-                val route = routes.find { it.id == trip.routeId }
+                val route = routeById[trip.routeId]
                 if (route != null) {
                     TripTrackingCard(
                         trip = trip,
+                        appDao = appDao,
                         route = route,
                         onView = { onViewTrip(trip.id) },
                         onTrack = { onTrackTrip(trip.id) },
@@ -220,6 +245,7 @@ fun TrackingListScreen(
 @Composable
 private fun TripTrackingCard(
     trip: Trip,
+    appDao: AppDao,
     route: Route,
     onView: () -> Unit,
     onTrack: () -> Unit,
@@ -262,7 +288,7 @@ private fun TripTrackingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${route.trainNumber} • ${route.fromStationCode} → ${route.toStationCode}",
+                        text = "${route.trainNumber} • ${route.fromStationCode} → ${route.toStationCode} · ${route.travelClass.code}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -283,6 +309,8 @@ private fun TripTrackingCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            BookingStatusField(trip, appDao)
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onView,
                 modifier = Modifier.fillMaxWidth(),
