@@ -1,7 +1,6 @@
 package com.ticketreminder.widget
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
@@ -9,8 +8,6 @@ import androidx.glance.GlanceComposable
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -23,10 +20,15 @@ import com.ticketreminder.core.AlertState
 import com.ticketreminder.core.Clock
 import com.ticketreminder.core.Reminder
 import com.ticketreminder.core.ReminderEngine
-import com.ticketreminder.core.ReminderType
-import com.ticketreminder.core.RouteDraft
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.Trip
+import com.ticketreminder.data.Route
+import com.ticketreminder.scheduling.stateFor
+import androidx.glance.action.clickable
+import androidx.glance.GlanceModifier
+import androidx.glance.appwidget.action.actionStartActivity
+import android.content.Intent
+import androidx.core.net.toUri
 import com.ticketreminder.ui.toDraft
 import kotlinx.coroutines.flow.first
 import java.time.ZonedDateTime
@@ -46,13 +48,9 @@ class BookingWidget : GlanceAppWidget() {
         val dao = container.database.appDao()
         val clock = container.clock
 
-        // Fetch all trips synchronously using runBlocking
-        val trips: List<Trip> = kotlinx.coroutines.runBlocking {
-            dao.observeTrips().first()
-        }
-
-        // Compute widget state
-        val widgetState = computeWidgetState(trips, dao, clock)
+        val trips = dao.observeTrips().first()
+        val routes = dao.observeRoutes().first().associateBy { it.id }
+        val widgetState = computeWidgetState(trips, routes, clock)
 
         provideContent {
             BookingWidgetContent(widgetState = widgetState)
@@ -67,7 +65,7 @@ class BookingWidget : GlanceAppWidget() {
          */
         fun computeWidgetState(
             trips: List<Trip>,
-            dao: com.ticketreminder.data.AppDao,
+            routes: Map<Long, Route>,
             clock: Clock,
         ): WidgetState {
             if (trips.isEmpty()) {
@@ -75,48 +73,21 @@ class BookingWidget : GlanceAppWidget() {
             }
 
             var nextReminder: Reminder? = null
-            var nextReminderTrip: Trip? = null
-            var nextReminderRoute: com.ticketreminder.data.Route? = null
-            var minFireAt: ZonedDateTime? = null
-
+            var nextReminderRoute: Route? = null
             for (trip in trips) {
-                // Get the route for this trip
-                val route = kotlinx.coroutines.runBlocking { dao.routeById(trip.routeId) } ?: continue
-
-                // Get DB states for this trip
-                val states = mapOf(
-                    ReminderType.ARP to trip.arpState,
-                    ReminderType.BOOKING to trip.bookingState,
-                    ReminderType.TATKAL to trip.tatkalState,
-                    ReminderType.CHART to trip.chartState,
-                )
-
-                // Compute reminders via engine
-                val reminders = ReminderEngine.compute(
-                    route = route.toDraft(),
-                    journeyDate = trip.journeyDate,
-                    clock = clock,
-                )
-
-                // Merge with DB states
-                val mergedReminders = reminders.map { reminder ->
-                    reminder.copy(state = states[reminder.type] ?: reminder.state)
-                }
-
-                // Find next PENDING/SCHEDULED reminder
-                for (reminder in mergedReminders) {
-                    if (reminder.state == AlertState.PENDING || reminder.state == AlertState.SCHEDULED) {
-                        if (minFireAt == null || reminder.fireAt.isBefore(minFireAt!!)) {
-                            minFireAt = reminder.fireAt
-                            nextReminder = reminder
-                            nextReminderTrip = trip
-                            nextReminderRoute = route
-                        }
+                val route = routes[trip.routeId] ?: continue
+                for (reminder in ReminderEngine.compute(route.toDraft(), trip.journeyDate, clock)) {
+                    if (reminder.state == AlertState.SKIPPED) continue
+                    val stored = trip.stateFor(reminder.type)
+                    if (stored != AlertState.PENDING && stored != AlertState.SCHEDULED) continue
+                    if (nextReminder == null || reminder.fireAt.isBefore(nextReminder.fireAt)) {
+                        nextReminder = reminder
+                        nextReminderRoute = route
                     }
                 }
             }
 
-            return if (nextReminder != null && nextReminderTrip != null && nextReminderRoute != null) {
+            return if (nextReminder != null && nextReminderRoute != null) {
                 WidgetState.HasReminder(
                     trainNumber = nextReminderRoute.trainNumber,
                     trainName = nextReminderRoute.name,
@@ -209,6 +180,9 @@ fun BookingWidgetContent(widgetState: WidgetState) {
                     ),
                 )
                 Box(
+                    modifier = GlanceModifier.clickable(actionStartActivity(
+                        Intent(Intent.ACTION_VIEW, widgetState.deepLink.toUri()),
+                    )),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -224,7 +198,7 @@ fun BookingWidgetContent(widgetState: WidgetState) {
             }
             WidgetState.NoTrips, WidgetState.NoPendingReminders -> {
                 Text(
-                    text = "No trips yet",
+                    text = if (widgetState is WidgetState.NoTrips) "No trips yet" else "No upcoming alerts",
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,

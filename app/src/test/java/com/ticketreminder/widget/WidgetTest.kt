@@ -11,7 +11,6 @@ import com.ticketreminder.core.TravelClass
 import com.ticketreminder.core.fixedClock
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
-import com.ticketreminder.scheduling.WidgetUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -89,27 +88,12 @@ class WidgetTest {
         createdAt = Instant.now(),
     )
 
-    // Simple in-memory DAO stub for testing
-    private class TestDao(
-        private val routes: Map<Long, Route>,
-    ) : com.ticketreminder.data.AppDao {
-        override suspend fun upsertRoute(route: Route) = route.id
-        override suspend fun deleteRoute(id: Long) = Unit
-        override fun observeRoutes() = kotlinx.coroutines.flow.flowOf(routes.values.toList())
-        override suspend fun routeById(id: Long): Route? = routes[id]
-        override suspend fun upsertTrip(trip: Trip) = Unit
-        override suspend fun insertTrip(trip: Trip): Long = trip.id
-        override fun observeTrips() = kotlinx.coroutines.flow.flowOf<List<Trip>>(emptyList())
-        override fun observeTrip(id: Long) = kotlinx.coroutines.flow.flowOf(null)
-        override suspend fun pendingTrips(): List<Trip> = emptyList()
-    }
-
     @Test
     fun `nextReminderState_emptyTrips_returnsNoTrips`() {
-        val dao = TestDao(emptyMap())
+        val routes: Map<Long, Route> = emptyMap()
         val clock = clockAt("2026-01-01", "10:00")
 
-        val state = BookingWidget.computeWidgetState(emptyList(), dao, clock)
+        val state = BookingWidget.computeWidgetState(emptyList(), routes, clock)
 
         assertTrue("Should be NoTrips", state is WidgetState.NoTrips)
     }
@@ -119,13 +103,13 @@ class WidgetTest {
         val routeId = 1L
         val draft = draft(routeId, "12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val r = route(routeId, draft)
-        val dao = TestDao(mapOf(routeId to r))
+        val routes: Map<Long, Route> = mapOf(routeId to r)
 
         // Journey 2026-03-21, clock 2026-01-01: ARP (2026-01-19 09:00), BOOKING (2026-01-20 07:55), CHART future
         val trips = listOf(trip(1, routeId, LocalDate.of(2026, 3, 21)))
         val clock = clockAt("2026-01-01", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be HasReminder", state is WidgetState.HasReminder)
         val hasReminder = state as WidgetState.HasReminder
@@ -140,7 +124,7 @@ class WidgetTest {
         val routeId = 1L
         val draft = draft(routeId, "12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val r = route(routeId, draft)
-        val dao = TestDao(mapOf(routeId to r))
+        val routes: Map<Long, Route> = mapOf(routeId to r)
 
         // Journey 2026-01-20, clock 2026-01-21: all reminders in past
         val trips = listOf(
@@ -152,7 +136,7 @@ class WidgetTest {
         )
         val clock = clockAt("2026-01-21", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be NoPendingReminders", state is WidgetState.NoPendingReminders)
     }
@@ -170,20 +154,20 @@ class WidgetTest {
         val draft2 = draft(routeId2, "12010", "07:00", "10:00", TravelClass.THREE_TIER, tatkal = false)
         val r2 = route(routeId2, draft2)
 
-        val dao = TestDao(mapOf(routeId1 to r1, routeId2 to r2))
+        val routes: Map<Long, Route> = mapOf(routeId1 to r1, routeId2 to r2)
 
-        // Both have PENDING reminders, Trip 2's ARP is earlier
+        // Trip 2's opening reminders already passed, so Trip 1's ARP is next.
         val trips = listOf(
             trip(1, routeId1, LocalDate.of(2026, 3, 21)),
             trip(2, routeId2, LocalDate.of(2026, 2, 15)),
         )
         val clock = clockAt("2026-01-01", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be HasReminder", state is WidgetState.HasReminder)
         val hasReminder = state as WidgetState.HasReminder
-        assertEquals("12010", hasReminder.trainNumber) // Trip 2's train should win (earlier ARP)
+        assertEquals("12009", hasReminder.trainNumber)
         assertEquals(ReminderType.ARP.name, hasReminder.reminderType)
     }
 
@@ -192,7 +176,7 @@ class WidgetTest {
         val routeId = 1L
         val draft = draft(routeId, "12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val r = route(routeId, draft)
-        val dao = TestDao(mapOf(routeId to r))
+        val routes: Map<Long, Route> = mapOf(routeId to r)
 
         // ARP and BOOKING are SKIPPED, CHART is PENDING (future)
         val trips = listOf(
@@ -205,7 +189,7 @@ class WidgetTest {
         // Clock 2026-01-19 10:00: ARP (2025-11-20 09:00) past, BOOKING (2025-11-21 07:55) past, CHART (2026-01-19 20:00) future
         val clock = clockAt("2026-01-19", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be HasReminder", state is WidgetState.HasReminder)
         val hasReminder = state as WidgetState.HasReminder
@@ -217,7 +201,7 @@ class WidgetTest {
         val routeId = 1L
         val draft = draft(routeId, "12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = false)
         val r = route(routeId, draft)
-        val dao = TestDao(mapOf(routeId to r))
+        val routes: Map<Long, Route> = mapOf(routeId to r)
 
         // ARP is SCHEDULED (already scheduled by alarm system)
         val trips = listOf(
@@ -229,7 +213,7 @@ class WidgetTest {
         )
         val clock = clockAt("2026-01-01", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be HasReminder", state is WidgetState.HasReminder)
         val hasReminder = state as WidgetState.HasReminder
@@ -241,17 +225,17 @@ class WidgetTest {
         val routeId = 1L
         val draft = draft(routeId, "12009", "06:10", "08:35", TravelClass.THREE_TIER, tatkal = true)
         val r = route(routeId, draft)
-        val dao = TestDao(mapOf(routeId to r))
+        val routes: Map<Long, Route> = mapOf(routeId to r)
 
         // Journey 2026-01-20, clock 2026-01-01: TATKAL = 2026-01-19 09:00 (AC class)
         val trips = listOf(trip(1, routeId, LocalDate.of(2026, 1, 20)))
         val clock = clockAt("2026-01-01", "10:00")
 
-        val state = BookingWidget.computeWidgetState(trips, dao, clock)
+        val state = BookingWidget.computeWidgetState(trips, routes, clock)
 
         assertTrue("Should be HasReminder", state is WidgetState.HasReminder)
         val hasReminder = state as WidgetState.HasReminder
-        // ARP (2025-11-20 09:00) is earliest, then BOOKING (2025-11-21 07:55), then TATKAL (2026-01-19 09:00)
-        assertEquals(ReminderType.ARP.name, hasReminder.reminderType)
+        // November's general booking alerts have already passed.
+        assertEquals(ReminderType.TATKAL.name, hasReminder.reminderType)
     }
 }

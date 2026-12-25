@@ -23,6 +23,7 @@ class BookingWidgetReceiver : GlanceAppWidgetReceiver() {
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
             if (appWidgetIds.isNotEmpty()) {
                 val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                intent.component = componentName
                 intent.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
                 context.sendBroadcast(intent)
             }
