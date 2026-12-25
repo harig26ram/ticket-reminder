@@ -118,6 +118,9 @@ class TripDetailScreenTest {
         override suspend fun routeById(id: Long): Route? = route
         override suspend fun upsertTrip(trip: Trip) = Unit
         override suspend fun insertTrip(trip: Trip): Long = trip.id
+        override suspend fun updateBookingStatus(id: Long, status: com.ticketreminder.core.BookingStatus) = 0
+        override suspend fun tripForRoute(routeId: Long, date: LocalDate) =
+            trip.takeIf { it.routeId == routeId && it.journeyDate == date }
         override fun observeTrips() = flowOf(listOf(trip))
         override fun observeTrip(id: Long) = flowOf(trip)
         override suspend fun pendingTrips(): List<Trip> = listOf(trip)

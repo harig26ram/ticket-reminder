@@ -7,9 +7,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * App database, schema v2 (v2 adds station state/coordinates to
- * [StationSummary]). Exported schema JSON lives in app/schemas (committed)
- * for migration tests.
+ * Exported schema JSON lives in app/schemas for migration tests.
  */
 @Database(
     entities = [
@@ -19,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StationSummary::class,
         TrainSchedule::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class, StopListConverter::class)
@@ -37,6 +35,13 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE station_summary ADD COLUMN state TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE station_summary ADD COLUMN lat REAL NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE station_summary ADD COLUMN lng REAL NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Existing journeys have no reported booking status yet. */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN bookingStatus TEXT NOT NULL DEFAULT 'PLANNED'")
             }
         }
     }

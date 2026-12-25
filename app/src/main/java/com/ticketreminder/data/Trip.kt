@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.ticketreminder.core.AlertState
+import com.ticketreminder.core.BookingStatus
 import java.time.Instant
 import java.time.LocalDate
 
@@ -44,4 +45,7 @@ data class Trip(
     val chartState: AlertState = AlertState.PENDING,
     @ColumnInfo(name = "createdAt")
     val createdAt: Instant,
+    /** User-reported ticket status, independent of the booking reminder's [bookingState]. */
+    @ColumnInfo(defaultValue = "PLANNED")
+    val bookingStatus: BookingStatus = BookingStatus.PLANNED,
 )

@@ -71,7 +71,7 @@ class ExactAlarmScheduler(
             }
             val alerts = ReminderEngine.compute(saved.toDraft(), date, clock)
             require(alerts.any { it.state == AlertState.PENDING })
-            val existing = appDao.observeTrips().first().find { it.routeId == saved.id && it.journeyDate == date }
+            val existing = appDao.tripForRoute(saved.id, date)
             val id = existing?.id ?: appDao.insertTrip(
                 Trip(
                     routeId = saved.id,
@@ -83,6 +83,7 @@ class ExactAlarmScheduler(
             id to alerts.filterNot { existing?.stateFor(it.type) == AlertState.FIRED }
         }
         schedule(tripId, reminders)
+        WidgetUpdater.update(context)
         tripId
     }
 

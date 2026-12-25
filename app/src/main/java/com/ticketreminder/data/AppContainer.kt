@@ -41,7 +41,7 @@ class AppContainer(context: Context) {
         AppDatabase::class.java,
         AppDatabase.NAME,
     )
-        .addMigrations(AppDatabase.MIGRATION_1_2)
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
         .build()
 
     val clock: Clock = object : Clock {
@@ -61,7 +61,7 @@ class AppContainer(context: Context) {
     val permissionGate: PermissionGate = PermissionGate.DEFAULT
 
     /** Train data source backed by bundled catalog. */
-    val catalogSource: TrainDataSource = BundledCatalogSource(
+    val catalogSource = BundledCatalogSource(
         catalogDao = database.catalogDao(),
         scheduleDao = database.scheduleDao(),
     )
@@ -132,17 +132,8 @@ class AppContainer(context: Context) {
             )
         )
 
-    /** Composite: erail first, on failure fall back to RailRadar. */
-    val scheduleSource: TrainDataSource = object : TrainDataSource {
-        override suspend fun searchTrains(query: String): Result<List<com.ticketreminder.data.TrainSummary>> =
-            erailSource.searchTrains(query).recoverCatching { railRadarSource.searchTrains(query).getOrThrow() }
-
-        override suspend fun getSchedule(trainNumber: String): Result<com.ticketreminder.data.TrainSchedule> =
-            erailSource.getSchedule(trainNumber).recoverCatching { railRadarSource.getSchedule(trainNumber).getOrThrow() }
-
-        override suspend fun getStation(code: String): Result<com.ticketreminder.data.StationSummary> =
-            erailSource.getStation(code).recoverCatching { railRadarSource.getStation(code).getOrThrow() }
-    }
+    val scheduleSource: TrainDataSource =
+        com.ticketreminder.datasource.TimetableSource(erailSource, railRadarSource, catalogSource)
 
     init {
         // Catalog pre-population happens once, post-open, in the background:

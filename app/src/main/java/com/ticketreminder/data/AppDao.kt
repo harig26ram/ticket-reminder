@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
+import com.ticketreminder.core.BookingStatus
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 /** Routes + trips persistence. */
 @Dao
@@ -27,6 +29,12 @@ interface AppDao {
 
     @Insert
     suspend fun insertTrip(trip: Trip): Long
+
+    @Query("SELECT * FROM trips WHERE routeId = :routeId AND journeyDate = :date ORDER BY id LIMIT 1")
+    suspend fun tripForRoute(routeId: Long, date: LocalDate): Trip?
+
+    @Query("UPDATE trips SET bookingStatus = :status WHERE id = :id")
+    suspend fun updateBookingStatus(id: Long, status: BookingStatus): Int
 
     @Query("SELECT * FROM trips ORDER BY journeyDate DESC")
     fun observeTrips(): Flow<List<Trip>>
