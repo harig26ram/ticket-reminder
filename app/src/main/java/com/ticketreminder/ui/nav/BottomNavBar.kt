@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -93,7 +94,7 @@ fun BottomNavBar(
             val index = bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
             val left by animateDpAsState(cell * index, tween(MotionMedium, easing = MotionEasing), label = "Tab position")
             Box(Modifier.matchParentSize()) {
-                Box(Modifier.offset(x = left).width(cell).fillMaxHeight().clip(shape)
+                Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(cell).fillMaxHeight().clip(shape)
                     .background(colors.primaryContainer.copy(alpha = if (glass) .88f else 1f)))
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {

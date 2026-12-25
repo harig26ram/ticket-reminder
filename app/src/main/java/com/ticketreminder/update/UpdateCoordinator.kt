@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +60,7 @@ class UpdateCoordinator(
 
     fun setIncludeTests(enabled: Boolean) {
         if (_state.value.isChecking || _state.value.isDownloading) return
-        prefs.edit().putBoolean(PREF_INCLUDE_TESTS, enabled).apply()
+        prefs.edit { putBoolean(PREF_INCLUDE_TESTS, enabled) }
         _state.value = UpdateState(includeTests = enabled)
     }
 
@@ -129,7 +130,7 @@ class UpdateCoordinator(
     /** "Later" — dismiss and remember this version so we don't re-prompt. */
     fun dismissForVersion() {
         val version = _state.value.updateInfo?.version ?: return
-        prefs.edit().putString(PREF_DISMISSED_VERSION, version).apply()
+        prefs.edit { putString(PREF_DISMISSED_VERSION, version) }
         _state.value = _state.value.copy(showDialog = false, updateInfo = null)
     }
 

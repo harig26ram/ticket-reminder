@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.edit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalGlassEnabled provides glass) {
                     AppNavHost(container = container, shares = shares, scanner = scanner) { enabled ->
                         glass = enabled
-                        container.prefs.edit().putBoolean("liquid_glass", enabled).apply()
+                        container.prefs.edit { putBoolean("liquid_glass", enabled) }
                     }
                 }
             }
