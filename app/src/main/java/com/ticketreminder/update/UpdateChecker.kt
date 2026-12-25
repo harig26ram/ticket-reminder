@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
@@ -69,8 +70,11 @@ class UpdateChecker(
                     val version = release.tagName.removePrefix("v")
                     if (!isNewer(version, currentVersion)) return@withContext null
 
-                    // Find the APK asset; skip if none attached
-                    val apkAsset = release.assets.find { it.name.endsWith(".apk") }
+                    val apkAsset = release.assets.find { asset ->
+                        asset.name.endsWith(".apk", ignoreCase = true) &&
+                            !asset.name.contains("debug", ignoreCase = true) &&
+                            asset.browserDownloadUrl.toHttpUrlOrNull()?.isHttps == true
+                    }
                         ?: return@withContext null
 
                     UpdateInfo(
@@ -88,6 +92,7 @@ class UpdateChecker(
 
     /** Numeric per-component semver comparison. Malformed input → false. */
     private fun isNewer(remote: String, local: String): Boolean {
+        if (remote.any { it !in '0'..'9' && it != '.' }) return false
         val remoteParts = remote.split(".").map { it.toIntOrNull() ?: return false }
         val localParts = local.split(".").map { it.toIntOrNull() ?: return false }
         for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
