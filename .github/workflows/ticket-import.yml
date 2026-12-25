@@ -1,0 +1,51 @@
+name: Android ticket import
+
+on:
+  push:
+    branches: [test/train-radar-android]
+    paths:
+      - '.github/workflows/ticket-import.yml'
+      - 'app/src/main/aidl/**'
+      - 'app/src/main/java/com/ticketreminder/importing/**'
+      - 'app/src/main/java/com/ticketreminder/core/BookingConfirmation.kt'
+      - 'app/src/androidTest/java/com/ticketreminder/TicketScanDeviceTest.kt'
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build app and device tests
+        run: ./gradlew assembleDebug assembleDebugAndroidTest
+      - name: Recognize synthetic tickets on Android 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "$image" emulator
+          echo no | avdmanager create avd -n ticket -k "$image" --force
+          emulator -avd ticket -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 210 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell input keyevent 82
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e class com.ticketreminder.TicketScanDeviceTest com.ticketreminder.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result"
+          grep -Eq 'OK \(6 tests\)' "$RUNNER_TEMP/result" || {
+            adb logcat -d -s AndroidRuntime TestRunner ActivityManager | tail -100
+            exit 1
+          }

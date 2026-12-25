@@ -22,8 +22,10 @@ okhttp = "4.12.0"
 junit = "4.13.2"
 robolectric = "4.18"
 mockk = "1.14.12"
+mlkitText = "16.0.1"
 
 [libraries]
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
 
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

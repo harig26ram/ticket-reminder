@@ -82,6 +82,7 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         compose = true
         buildConfig = true
     }
@@ -172,6 +173,9 @@ dependencies {
     // Google Play Services Location for GPS tracking.
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    // Bundle Latin OCR so a ticket never needs to be sent to a recognition service.
+    implementation(libs.mlkit.text)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.room.testing)
@@ -186,6 +190,7 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.8.2")
     androidTestImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // Robolectric-hosted Compose UI tests (unit test source set).

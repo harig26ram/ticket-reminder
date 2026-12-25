@@ -35,8 +35,18 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/png" />
+                <data android:mimeType="image/jpeg" />
+                <data android:mimeType="image/webp" />
             </intent-filter>
         </activity>
+
+        <!-- Decode user-selected files in a process with no app permissions. -->
+        <service
+            android:name=".importing.TicketPageService"
+            android:exported="false"
+            android:isolatedProcess="true" />
 
         <!-- AlarmReceiver: handles exact alarm triggers and notification actions.
              No intent-filter needed — intents are delivered explicitly via PendingIntent. -->
