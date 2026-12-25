@@ -145,6 +145,7 @@ class ReminderEngineTest {
         val booking = rems.first { it.type == ReminderType.BOOKING }
         assertEquals("Booking opens in 5 min", booking.title)
         assertTrue(booking.body.contains("12009"))
+        assertTrue(booking.body.contains("8:00 AM IST"))
 
         val tatkal = rems.first { it.type == ReminderType.TATKAL }
         assertEquals("Tatkal opens in 1 hour", tatkal.title)
@@ -203,6 +204,13 @@ class ReminderEngineTest {
         assertTrue(TravelClass.EXEC_CHAIR.isAc)
         assertFalse(TravelClass.SLEEPER.isAc)
         assertFalse(TravelClass.SECOND_SITTING.isAc)
-        assertFalse(TravelClass.CHAIR_CAR.isAc)
+        assertTrue(TravelClass.CHAIR_CAR.isAc)
+    }
+
+    @Test fun chairCarGetsTheAcTatkalAlert() {
+        val route = draft("12009", "06:10", "08:35", TravelClass.CHAIR_CAR, tatkal = true)
+        val alert = ReminderEngine.compute(route, LocalDate.of(2026, 3, 21), clockAt("2026-01-01", "10:00"))
+            .single { it.type == ReminderType.TATKAL }
+        assertEquals(ZonedDateTime.of(2026, 3, 20, 9, 0, 0, 0, ist), alert.fireAt)
     }
 }

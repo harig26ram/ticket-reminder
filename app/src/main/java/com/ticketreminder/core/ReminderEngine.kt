@@ -62,7 +62,7 @@ object ReminderEngine {
                     ReminderType.BOOKING,
                     ZonedDateTime.of(journeyDate.minusDays(60), LocalTime.of(7, 55), IST),
                     "Booking opens in 5 min",
-                    "IRCTC booking for $train starts now — tap to open",
+                    "Booking for $train on $dateText opens at 8:00 AM IST. Tap to open IRCTC.",
                 ),
             )
             if (route.tatkalEnabled) {

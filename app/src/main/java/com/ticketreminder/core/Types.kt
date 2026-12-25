@@ -19,7 +19,7 @@ enum class TravelClass(val isAc: Boolean, val code: String, val displayName: Str
     THREE_TIER(true, "3A", "Third AC"),
     SLEEPER(false, "SL", "Sleeper"),
     SECOND_SITTING(false, "2S", "Second Sitting"),
-    CHAIR_CAR(false, "CC", "Chair Car"),
+    CHAIR_CAR(true, "CC", "AC Chair Car"),
     EXEC_CHAIR(true, "EC", "Executive Chair"),
 }
 
