@@ -19,15 +19,28 @@ import kotlinx.coroutines.flow.combine
 internal fun BookingImportHost(
     container: AppContainer,
     details: BookingConfirmation?,
+    scanning: Boolean,
     onClose: () -> Unit,
+    onPickAgain: () -> Unit,
     onSaved: (Long) -> Unit,
 ) {
+    if (scanning) {
+        AlertDialog(
+            onDismissRequest = onClose,
+            icon = { CircularProgressIndicator() },
+            title = { Text("Reading ticket") },
+            text = { Text("Looking for your train, date and status on this device. You’ll review them before saving.") },
+            confirmButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        )
+        return
+    }
     if (details == null) {
         AlertDialog(
             onDismissRequest = onClose,
             title = { Text("Couldn’t read the booking") },
-            text = { Text("Share one confirmation as plain text with its train number and journey date. You can also use Add booking in Track.") },
-            confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+            text = { Text("Use one clear English ticket showing the train number and date. Choose a screenshot or an unlocked PDF up to 6 pages and 16 MB. You can also share plain text or add the booking manually.") },
+            confirmButton = { TextButton(onClick = onPickAgain) { Text("Choose file") } },
+            dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
         )
         return
     }

@@ -47,6 +47,10 @@ import androidx.navigation.compose.rememberNavController
 import com.ticketreminder.core.Clock
 import com.ticketreminder.BookingShare
 import com.ticketreminder.BookingShareModel
+import com.ticketreminder.importing.TicketScanner
+import com.ticketreminder.ticketFileTypes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.ticketreminder.core.BookingConfirmation
 import com.ticketreminder.ui.booking.BookingImportHost
 import com.ticketreminder.data.AppContainer
@@ -134,8 +138,12 @@ private val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Exi
 internal fun AppNavHost(
     container: AppContainer,
     shares: BookingShareModel,
+    scanner: TicketScanner,
 ) {
     val navController = rememberNavController()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) shares.open(BookingShare(null, uri), scanner::read)
+    }
     val scope = rememberCoroutineScope()
 
     // Access required dependencies from container
@@ -307,7 +315,8 @@ internal fun AppNavHost(
                     routes = routes,
                     trips = trips,
                     appDao = appDao,
-                    onAddBooking = { shares.pending = BookingShare(BookingConfirmation(null, null, null)) },
+                    onAddBooking = { shares.open(BookingShare(BookingConfirmation(null, null, null)), scanner::read) },
+                    onImportBooking = { filePicker.launch(ticketFileTypes) },
                     recentTrains = recentTrains,
                     onOpenRadar = { navController.navigate("trainRadar") },
                     onViewTrip = { tripId -> navController.navigate("tripDetail/$tripId") },
@@ -502,10 +511,11 @@ internal fun AppNavHost(
     if (incoming != null && currentRoute != null && currentRoute != "onboarding") {
         androidx.compose.runtime.key(incoming) {
             BookingImportHost(
-                container, incoming.details,
-                onClose = { shares.pending = null },
+                container, incoming.details, scanning = incoming.scanning,
+                onClose = shares::clear,
+                onPickAgain = { shares.clear(); filePicker.launch(ticketFileTypes) },
                 onSaved = { tripId ->
-                    shares.pending = null
+                    shares.clear()
                     navController.navigate("tripDetail/$tripId") { launchSingleTop = true }
                 },
             )

@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.data.AppContainer
+import com.ticketreminder.importing.TicketScanner
 import com.ticketreminder.ui.nav.AppNavHost
 import com.ticketreminder.ui.theme.AppTheme
 import com.ticketreminder.ui.theme.ThemeMode
@@ -22,23 +23,24 @@ class MainActivity : ComponentActivity() {
 
     private val container: AppContainer by lazy { AppContainer(this) }
     private val shares by viewModels<BookingShareModel>()
+    private val scanner by lazy { TicketScanner(applicationContext) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeBookingShare(intent)?.let { shares.pending = it }
+        takeBookingShare(intent)?.let { shares.open(it, scanner::read) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val incoming = takeBookingShare(intent)
-        if (savedInstanceState == null) shares.pending = incoming
+        if (savedInstanceState == null && incoming != null) shares.open(incoming, scanner::read)
         com.ticketreminder.scheduling.Notifications.createChannels(this)
         enableEdgeToEdge()
         setContent {
             val themeModeName by container.themeMode.collectAsStateWithLifecycle()
             val themeMode = runCatching { ThemeMode.valueOf(themeModeName) }.getOrDefault(ThemeMode.SYSTEM)
             AppTheme(themeMode = themeMode) {
-                AppNavHost(container = container, shares = shares)
+                AppNavHost(container = container, shares = shares, scanner = scanner)
             }
         }
         // Non-blocking update check on launch

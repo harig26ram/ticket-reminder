@@ -40,6 +40,7 @@ fun TrackingListScreen(
     trips: List<Trip>,
     appDao: AppDao,
     onAddBooking: () -> Unit,
+    onImportBooking: () -> Unit,
     recentTrains: List<String> = emptyList(),
     onOpenRadar: () -> Unit,
     onViewTrip: (Long) -> Unit,
@@ -187,7 +188,12 @@ fun TrackingListScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Add booking")
                 }
-                Text("To import, open your confirmation text and choose Share → Ticket Reminder.",
+                FilledTonalButton(onClick = onImportBooking, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Import PDF or screenshot")
+                }
+                Text("You can also share a ticket or PNR status screenshot to Ticket Reminder. Review the details before saving.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !history, onClick = { history = false }, label = { Text("Current") })

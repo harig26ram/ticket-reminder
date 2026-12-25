@@ -112,15 +112,20 @@ class BookingFlowTest {
 
     @Test fun currentAndPastTripsKeepTheirOwnStatusAndOpenTheRightJourney() {
         var viewed = 0L
+        var importOpened = false
         val older = trip.copy(id = 15, journeyDate = date.minusDays(30), bookingStatus = BookingStatus.COMPLETED)
         ui.setContent {
             TrackingListScreen(
                 today = date, routes = listOf(route), trips = listOf(older, trip), appDao = db.appDao(),
-                onAddBooking = {}, onOpenRadar = {}, onViewTrip = { viewed = it },
+                onAddBooking = {}, onImportBooking = { importOpened = true },
+                onOpenRadar = {}, onViewTrip = { viewed = it },
                 onTrackTrip = {}, onTrackTrain = { _, _ -> }, onAddTrip = {},
             )
         }
         val list = ui.onNode(hasScrollAction() and hasScrollToIndexAction())
+        list.performScrollToNode(hasText("Import PDF or screenshot"))
+        ui.onNodeWithText("Import PDF or screenshot").performClick()
+        assertTrue(importOpened)
         list.performScrollToNode(hasText("Planned"))
         ui.onNodeWithText("Planned").assertIsDisplayed()
         list.performScrollToNode(hasText("Past trips"))

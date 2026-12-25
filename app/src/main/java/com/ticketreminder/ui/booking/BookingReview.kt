@@ -52,7 +52,7 @@ internal fun BookingReview(
         title = { Text("Review booking") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Check the date the train leaves its first station. Your PNR and message won’t be saved.",
+                Text("Verify the train’s departure date at its first station and the current status. Your PNR and original file or message won’t be saved.",
                     style = MaterialTheme.typography.bodySmall)
                 details.trainNumber?.let {
                     Text("Train $it" + (details.classCode?.let { code -> " · $code" } ?: ""),
