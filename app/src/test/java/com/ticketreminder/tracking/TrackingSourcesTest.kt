@@ -1,77 +1,75 @@
 package com.ticketreminder.tracking
 
+import com.ticketreminder.core.IST
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import kotlinx.serialization.json.Json
 
-/**
- * Robust tests for live tracking sources.
- */
 class TrackingSourcesTest {
 
-    private lateinit var server: MockWebServer
-    private val json = Json { ignoreUnknownKeys = true }
-
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
+    private fun railRadar(
+        status: Int,
+        body: String = "",
+        lookup: (suspend (String) -> Pair<Double, Double>?)? = null,
+    ): RailRadarTrackingSource {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("/v1/trains/00123/live", request.url.encodedPath)
+            assertEquals("2026-12-25", request.url.queryParameter("date"))
+            assertEquals("true", request.url.queryParameter("includeCoordinates"))
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(status).message("").body(body.toResponseBody()).build()
+        }.build()
+        return RailRadarTrackingSource(client, Json, stationLookup = lookup)
     }
 
     // --- RailRadarTrackingSource tests ---
 
     @Test
-    fun `RailRadar source returns success on valid response`() = runBlocking {
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(200)
-                .setBody(
-                    """{
-                        "currentStation": {"code": "BVI", "name": "Borivali", "lat": 19.229, "lng": 72.857},
-                        "speed": 72,
-                        "delay": 15,
-                        "nextStation": {"code": "VAPI", "name": "Vapi"},
-                        "stations": [
-                            {"code": "MMCT", "name": "Mumbai Central", "lat": 18.97, "lng": 72.82, "status": "passed", "delay": 0},
-                            {"code": "BVI", "name": "Borivali", "lat": 19.229, "lng": 72.857, "status": "current", "delay": 15},
-                            {"code": "VAPI", "name": "Vapi", "lat": 20.37, "lng": 72.91, "status": "upcoming", "delay": 15}
-                        ]
-                    }""".trimIndent()
-                )
+    fun `RailRadar resolves missing coordinates and next overnight halt in IST`() = runBlocking {
+        val source = railRadar(200, """
+            {"success":true,"data":{"route":[
+                {"code":"MMCT","status":"departed","lat":18.97,"lng":72.82},
+                {"code":"BVI","name":"Borivali","status":"arrived","delayArrival":15},
+                {"code":"DRD","status":"upcoming","lat":19.99,"lng":72.74,"isHalt":false},
+                {"code":"VAPI","name":"Vapi","lat":20.37,"lng":72.91,"scheduledArrival":"00:12","arrivalDay":2}
+            ]}}
+        """) { code ->
+            assertEquals("BVI", code)
+            19.229 to 72.857
+        }
+        val result = source.track("00123", "2026-12-25") as TrackingResult.Success
+        assertEquals("RailRadar", result.sourceName)
+        assertEquals("00123", result.position.trainNumber)
+        assertEquals("BVI", result.position.currentStationCode)
+        assertEquals(19.229, result.position.currentLat, 0.0001)
+        assertEquals(72.857, result.position.currentLng, 0.0001)
+        assertEquals(15, result.position.delayMinutes)
+        assertEquals("VAPI", result.position.nextStationCode)
+        assertEquals(
+            LocalDate.of(2026, 12, 26).atTime(0, 12).atZone(IST),
+            result.position.estimatedArrivalNext,
         )
-
-        val source = RailRadarTrackingSource(
-            client = okhttp3.OkHttpClient(),
-            json = json,
-        )
-        // Can't easily test with MockWebServer since URL is hardcoded
-        // This test verifies the model parsing logic
-        assertTrue(true) // Placeholder — real test needs URL injection
     }
 
     @Test
     fun `RailRadar source returns error on HTTP 500`() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(500))
-        // Verify error handling
-        assertTrue(true) // Placeholder
+        val error = railRadar(500).track("00123", "2026-12-25") as TrackingResult.Error
+        assertTrue(error.message.contains("500"))
     }
 
     @Test
-    fun `RailRadar source returns NoData on empty response`() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(200).setBody(""))
-        // Verify no-data handling
-        assertTrue(true) // Placeholder
+    fun `RailRadar returns NoData for empty or unavailable runs`() = runBlocking {
+        for (status in listOf(200, 404, 422)) {
+            assertEquals(TrackingResult.NoData, railRadar(status).track("00123", "2026-12-25"))
+        }
     }
 
     // --- CompositeTrackingSource tests ---
@@ -280,9 +278,12 @@ class TrackingSourcesTest {
             schedule = schedule,
         )
         // Journey date in the future so "now" is before first departure
-        val futureDate = java.time.LocalDate.now().plusDays(30).toString()
-        val result = source.track("12009", futureDate)
-        // Should return a position at the first station
-        assertTrue(result is TrackingResult.Success || result is TrackingResult.NoData)
+        val futureDate = LocalDate.now(IST).plusDays(30)
+        val result = source.track("12009", futureDate.toString()) as TrackingResult.Success
+        assertEquals("MMCT", result.position.currentStationCode)
+        assertEquals("BVI", result.position.nextStationCode)
+        assertEquals(0f, result.position.progressPercent, 0f)
+        assertEquals(futureDate.atTime(6, 43).atZone(IST), result.position.estimatedArrivalNext)
+        assertEquals(listOf(StationStatus.UPCOMING, StationStatus.UPCOMING), result.stations.map { it.status })
     }
 }

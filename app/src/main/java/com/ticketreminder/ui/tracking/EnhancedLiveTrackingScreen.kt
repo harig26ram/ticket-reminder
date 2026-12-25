@@ -1,7 +1,6 @@
 ﻿package com.ticketreminder.ui.tracking
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,7 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +72,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -142,21 +144,24 @@ fun EnhancedLiveTrackingScreen(
         return fine || coarse
     }
 
-    DisposableEffect(myLocationEnabled) {
+    LifecycleResumeEffect(myLocationEnabled) {
         if (!myLocationEnabled) {
             deviceLocation = null
-            onDispose { }
+            onPauseOrDispose { }
         } else if (!hasLocationPermission()) {
             myLocationEnabled = false
-            onDispose { }
+            deviceLocation = null
+            onPauseOrDispose { }
         } else {
             val client = LocationServices.getFusedLocationProviderClient(context)
             val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
                 .setMinUpdateIntervalMillis(5_000L)
                 .setMinUpdateDistanceMeters(10f)
                 .build()
+            var active = true
             val callback = object : LocationCallback() {
                 override fun onLocationResult(result: LocationResult) {
+                    if (!active) return
                     val loc = result.lastLocation ?: return
                     deviceLocation = DeviceLocation(
                         lat = loc.latitude,
@@ -168,7 +173,7 @@ fun EnhancedLiveTrackingScreen(
             }
             try {
                 client.lastLocation.addOnSuccessListener { loc ->
-                    if (loc != null) {
+                    if (active && loc != null) {
                         deviceLocation = DeviceLocation(
                             lat = loc.latitude,
                             lng = loc.longitude,
@@ -184,22 +189,25 @@ fun EnhancedLiveTrackingScreen(
                 locationError = "Location unavailable"
                 myLocationEnabled = false
             }
-            onDispose {
+            onPauseOrDispose {
+                active = false
                 runCatching { client.removeLocationUpdates(callback) }
             }
         }
     }
 
-    // Auto-refresh every 60 seconds + manual refresh/retry.
-    LaunchedEffect(trainNumber, journeyDate, autoRefresh, refreshTick) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, trackingSource, trainNumber, journeyDate, refreshTick) {
+        // A manual request runs once even with polling off. Pausing cancels the timer.
         trackingResult = TrackingResult.Loading
-        trackingResult = trackingSource.track(trainNumber, journeyDate)
-        lastRefresh = System.currentTimeMillis()
-        if (autoRefresh) {
-            while (true) {
-                delay(60_000)
+        var pending = true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (pending || autoRefresh) {
                 trackingResult = trackingSource.track(trainNumber, journeyDate)
                 lastRefresh = System.currentTimeMillis()
+                pending = false
+                if (!autoRefresh) break
+                delay(60_000)
             }
         }
     }
@@ -258,7 +266,10 @@ fun EnhancedLiveTrackingScreen(
                     }
 
                     // Auto-refresh toggle
-                    IconButton(onClick = { autoRefresh = !autoRefresh }) {
+                    IconButton(onClick = {
+                        autoRefresh = !autoRefresh
+                        if (autoRefresh) refreshTick++
+                    }) {
                         Icon(
                             if (autoRefresh) Icons.Filled.Sync else Icons.Filled.SyncDisabled,
                             contentDescription = if (autoRefresh) "Auto-refresh on" else "Auto-refresh off",
