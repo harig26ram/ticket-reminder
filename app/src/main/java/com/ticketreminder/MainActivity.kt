@@ -7,12 +7,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.importing.TicketScanner
 import com.ticketreminder.ui.nav.AppNavHost
 import com.ticketreminder.ui.theme.AppTheme
 import com.ticketreminder.ui.theme.ThemeMode
+import com.ticketreminder.ui.theme.LocalGlassEnabled
 
 /**
  * MainActivity — sole Activity host.
@@ -39,8 +44,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeModeName by container.themeMode.collectAsStateWithLifecycle()
             val themeMode = runCatching { ThemeMode.valueOf(themeModeName) }.getOrDefault(ThemeMode.SYSTEM)
+            var glass by remember { mutableStateOf(container.prefs.getBoolean("liquid_glass", true)) }
             AppTheme(themeMode = themeMode) {
-                AppNavHost(container = container, shares = shares, scanner = scanner)
+                CompositionLocalProvider(LocalGlassEnabled provides glass) {
+                    AppNavHost(container = container, shares = shares, scanner = scanner) { enabled ->
+                        glass = enabled
+                        container.prefs.edit().putBoolean("liquid_glass", enabled).apply()
+                    }
+                }
             }
         }
         // Non-blocking update check on launch

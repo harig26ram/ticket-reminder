@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Card
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +51,7 @@ import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.update.UpdateCoordinator
 import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.LocalGlassEnabled
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.StaggerDelay
 
@@ -68,6 +71,7 @@ fun SettingsScreen(
     updateCoordinator: UpdateCoordinator,
     themeMode: String = "SYSTEM",
     onThemeModeChange: (String) -> Unit = {},
+    onGlassChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -107,18 +111,22 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = "Appearance",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = "Choose light, dark, or follow system theme.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val glass = LocalGlassEnabled.current
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(glass, role = Role.Switch, onValueChange = onGlassChange)
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Liquid glass", modifier = Modifier.weight(1f))
+                        Switch(checked = glass, onCheckedChange = null)
+                    }
                     listOf("SYSTEM" to "System default", "LIGHT" to "Light", "DARK" to "Dark").forEach { (value, label) ->
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -364,11 +372,18 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            updates.includeTests, role = Role.Switch,
+                            enabled = !updates.isChecking && !updates.isDownloading,
+                            onValueChange = updateCoordinator::setIncludeTests,
+                        ).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text("Include test releases", modifier = Modifier.weight(1f))
                         Switch(
                             checked = updates.includeTests,
-                            onCheckedChange = updateCoordinator::setIncludeTests,
+                            onCheckedChange = null,
                             enabled = !updates.isChecking && !updates.isDownloading,
                         )
                     }

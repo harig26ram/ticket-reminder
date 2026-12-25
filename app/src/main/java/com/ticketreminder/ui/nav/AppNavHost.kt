@@ -45,6 +45,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ticketreminder.core.Clock
+import com.ticketreminder.core.IST
+import com.ticketreminder.ui.reminders.ReminderCalendarScreen
+import com.ticketreminder.ui.reminders.reminderAgenda
 import com.ticketreminder.BookingShare
 import com.ticketreminder.BookingShareModel
 import com.ticketreminder.importing.TicketScanner
@@ -120,6 +123,7 @@ private val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Exi
  * Bottom nav tabs:
  * - home_map (start destination after onboarding)
  * - home_list
+ * - reminders
  * - stations
  * - tracking
  *
@@ -139,6 +143,7 @@ internal fun AppNavHost(
     container: AppContainer,
     shares: BookingShareModel,
     scanner: TicketScanner,
+    onGlassChange: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -172,7 +177,7 @@ internal fun AppNavHost(
     val currentRoute = navBackStackEntry?.destination?.route
 
     // Routes that should show bottom nav
-    val bottomNavRoutes = setOf("home_map", "home_list", "stations", "tracking")
+    val bottomNavRoutes = remember { bottomNavItems.map { it.route }.toSet() }
 
     Scaffold(
         bottomBar = {
@@ -253,6 +258,33 @@ internal fun AppNavHost(
                         }
                     },
                     permissionGate = permissionGate,
+                )
+            }
+
+            composable(
+                route = "reminders",
+                enterTransition = tabEnter,
+                exitTransition = tabExit,
+                popEnterTransition = tabEnter,
+                popExitTransition = tabExit,
+            ) {
+                val trips by remember(appDao) { appDao.observeTrips() }.collectAsStateWithLifecycle(initialValue = emptyList())
+                val now by remember(clock) {
+                    kotlinx.coroutines.flow.flow {
+                        while (true) {
+                            val time = clock.now.withZoneSameInstant(IST)
+                            emit(time)
+                            kotlinx.coroutines.delay(60_000L - time.toInstant().toEpochMilli() % 60_000L)
+                        }
+                    }
+                }.collectAsStateWithLifecycle(initialValue = clock.now.withZoneSameInstant(IST))
+                val entries = remember(routes, trips, now) { reminderAgenda(routes, trips, now) }
+                ReminderCalendarScreen(
+                    entries, now.toLocalDate(),
+                    onOpenTrip = { navController.navigate("tripDetail/$it") },
+                    onAdd = {
+                        navController.navigate(if (routes.isEmpty()) "routeEditor?routeId=0" else "newTrip?routeId=0")
+                    },
                 )
             }
 
@@ -489,6 +521,7 @@ internal fun AppNavHost(
                     updateCoordinator = container.updateCoordinator,
                     themeMode = themeMode,
                     onThemeModeChange = { container.setThemeMode(it) },
+                    onGlassChange = onGlassChange,
                 )
             }
 

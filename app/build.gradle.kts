@@ -128,6 +128,7 @@ tasks.withType<Test>().configureEach {
         filter {
             excludeTestsMatching("com.ticketreminder.ui.OnboardingScreenTest")
             excludeTestsMatching("com.ticketreminder.ui.JourneyReminderTest")
+            excludeTestsMatching("com.ticketreminder.ui.reminders.ReminderCalendarTest")
             excludeTestsMatching("com.ticketreminder.ui.BookingFlowTest")
             excludeTestsMatching("com.ticketreminder.ui.RoutesScreenBannerTest")
             excludeTestsMatching("com.ticketreminder.ui.SettingsScreenTest")

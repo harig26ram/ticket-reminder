@@ -1,6 +1,17 @@
 package com.ticketreminder.ui.nav
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.ticketreminder.ui.theme.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -15,7 +26,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Bottom navigation bar for the app.
- * 4 tabs: Map, Routes, Stations, Track
+ * One item per top-level destination.
  */
 sealed class BottomNavItem(
     val route: String,
@@ -37,6 +48,13 @@ sealed class BottomNavItem(
         unselectedIcon = Icons.Outlined.List
     )
 
+    data object Reminders : BottomNavItem(
+        route = "reminders",
+        label = "Reminders",
+        selectedIcon = Icons.Filled.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth
+    )
+
     data object Stations : BottomNavItem(
         route = "stations",
         label = "Stations",
@@ -55,53 +73,52 @@ sealed class BottomNavItem(
 val bottomNavItems = listOf(
     BottomNavItem.Map,
     BottomNavItem.Routes,
+    BottomNavItem.Reminders,
     BottomNavItem.Stations,
     BottomNavItem.Track
 )
 
-/**
- * Material Design 3 bottom navigation bar.
- */
 @Composable
 fun BottomNavBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp
-    ) {
-        bottomNavItems.forEach { item ->
-            val selected = currentRoute == item.route
-
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onNavigate(item.route) },
-                icon = {
-                    Icon(
-                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label
-                    )
-                },
-                label = {
-                    Text(
-                        text = item.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
- else androidx.compose.ui.text.font.FontWeight.Normal,
-                        textAlign = TextAlign.Center
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            )
+    val colors = MaterialTheme.colorScheme
+    val glass = LocalGlassEnabled.current
+    val shape = RoundedCornerShape(22.dp)
+    Box(modifier.fillMaxWidth().glassBackdrop().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().glassPane(28.dp).padding(4.dp)) {
+            val cell = maxWidth / bottomNavItems.size
+            val index = bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+            val left by animateDpAsState(cell * index, tween(MotionMedium, easing = MotionEasing), label = "Tab position")
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.offset(x = left).width(cell).fillMaxHeight().clip(shape)
+                    .background(colors.primaryContainer.copy(alpha = if (glass) .88f else 1f)))
+            }
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                bottomNavItems.forEach { item ->
+                    val selected = item.route == currentRoute
+                    val tint = if (selected) colors.onPrimaryContainer else colors.onSurface
+                    Column(
+                        Modifier.weight(1f).clip(shape)
+                            .selectable(selected, role = Role.Tab, onClick = { onNavigate(item.route) })
+                            .heightIn(min = 56.dp).padding(vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(if (selected) item.selectedIcon else item.unselectedIcon, null,
+                            modifier = Modifier.size(22.dp), tint = tint)
+                        Text(
+                            item.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = if (cell < 65.dp) 10.sp else 11.sp,
+                            letterSpacing = 0.sp, textAlign = TextAlign.Center,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
         }
     }
 }

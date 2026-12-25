@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
@@ -67,6 +70,27 @@ class SettingsScreenTest {
             prefs = testPrefs,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
         )
+    }
+
+    @Test
+    fun glassAndTestReleaseSwitchesAreIndependent() {
+        val glass = androidx.compose.runtime.mutableStateOf(true)
+        testUpdateCoordinator.setIncludeTests(false)
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.ticketreminder.ui.theme.LocalGlassEnabled provides glass.value,
+            ) {
+                SettingsScreen(
+                    onBack = {}, permissionGate = grantedPermissionGate, prefs = testPrefs,
+                    updateCoordinator = testUpdateCoordinator, onGlassChange = { glass.value = it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Liquid glass").assertIsOn().performClick().assertIsOff()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Include test releases"))
+        composeRule.onNodeWithText("Include test releases").assertIsOff().performClick().assertIsOn()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Liquid glass"))
+        composeRule.onNodeWithText("Liquid glass").assertIsOff()
     }
 
     @Test
