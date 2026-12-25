@@ -2,7 +2,7 @@ package com.ticketreminder.ui
 
 import android.content.Intent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.room.Room
 import com.ticketreminder.core.*
 import com.ticketreminder.data.*
@@ -28,6 +28,7 @@ import java.time.LocalTime
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BookingFlowTest {
+    // Queue composition work so a Room callback cannot recompose views on arch_disk_io.
     @get:Rule val ui = createComposeRule()
     private lateinit var db: AppDatabase
     private val route = Route(
