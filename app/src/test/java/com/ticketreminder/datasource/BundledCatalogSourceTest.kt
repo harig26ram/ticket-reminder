@@ -74,6 +74,16 @@ class BundledCatalogSourceTest {
     }
 
     @Test
+    fun searchTrains_treatsLikeWildcardsAndEscapeAsLiteralCharacters() = runBlocking {
+        seedCatalog()
+        val special = TrainSummary("00123", "A_B 100% C\\D", "MAS", "Chennai", "NDLS", "Delhi", emptyList())
+        db.catalogDao().insertTrains(listOf(special))
+        for (query in listOf("_", "%", "\\")) {
+            assertEquals(listOf(special), source.searchTrains(query).getOrThrow())
+        }
+    }
+
+    @Test
     fun searchTrains_noMatchReturnsEmptySuccess() = runBlocking {
         seedCatalog()
         val result = source.searchTrains("zzz")
@@ -108,6 +118,38 @@ class BundledCatalogSourceTest {
         val hits = source.searchTrains("superfast").getOrThrow()
         assertEquals(8, hits.size)
         assertEquals(hits.map { it.num }, hits.map { it.num }.sorted())
+    }
+
+    @Test
+    fun timetableFallbackKeepsLastGoodRouteAndChecksBothSourcesBeforeUsingIt() = runBlocking {
+        val schedule = TrainSchedule("20602", listOf(
+            Stop("BDNK", "Bodinayakkanur", null, LocalTime.of(20, 55), 0, 0),
+            Stop("MAS", "Chennai", LocalTime.of(7, 55), null, 1, 0),
+        ))
+        val calls = mutableListOf<String>()
+        var online = "Erail"
+        fun fake(name: String) = object : TrainDataSource by source {
+            override suspend fun getSchedule(trainNumber: String): Result<TrainSchedule> {
+                calls += name
+                return if (online == name) Result.success(schedule)
+                    else Result.failure(java.io.IOException("Offline"))
+            }
+        }
+        val timetable = TimetableSource(fake("Erail"), fake("RailRadar"), source)
+        assertEquals(schedule, timetable.getSchedule("20602").getOrThrow())
+        assertEquals(listOf("Erail"), calls)
+        assertEquals(schedule, db.scheduleDao().scheduleByTrain("20602"))
+        online = "RailRadar"
+        calls.clear()
+        assertEquals(schedule, timetable.getSchedule("20602").getOrThrow())
+        assertEquals(listOf("Erail", "RailRadar"), calls)
+        online = ""
+        calls.clear()
+        val cached = timetable.getSchedule("20602").getOrThrow()
+        assertEquals(schedule, cached)
+        assertTrue(cached.fromCache)
+        assertEquals(listOf("Erail", "RailRadar"), calls)
+        assertTrue(timetable.getSchedule("20601").isFailure)
     }
 
     @Test
@@ -146,6 +188,13 @@ class BundledCatalogSourceTest {
         val result = source.getStation("MAS")
         assertTrue(result.isSuccess)
         assertEquals("MGR Chennai Central", result.getOrThrow().name)
+    }
+
+    @Test
+    fun getStation_resolvesMixedCaseCodeWithCoordinates() = runBlocking {
+        val station = StationSummary("NDLS", "New Delhi", "NR", "Delhi", 28.6431, 77.2197)
+        db.catalogDao().insertStations(listOf(station))
+        assertEquals(station, source.getStation("NdLs").getOrThrow())
     }
 
     @Test

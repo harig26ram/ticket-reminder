@@ -52,7 +52,12 @@ data class TrainSchedule(
     @PrimaryKey
     val trainNumber: String,
     val stops: List<Stop>,
-)
+) {
+    /** Origin of this read, never a property of the stored timetable. */
+    @androidx.room.Ignore
+    var fromCache: Boolean = false
+        internal set
+}
 
 /** JSON column codec for [TrainSchedule.stops]. */
 class StopListConverter {
