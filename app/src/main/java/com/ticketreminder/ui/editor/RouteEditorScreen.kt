@@ -2,27 +2,23 @@ package com.ticketreminder.ui.editor
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -40,7 +36,6 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Train
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,11 +50,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -75,6 +68,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,8 +94,12 @@ import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.TrainSummary
 import com.ticketreminder.datasource.TrainDataSource
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassFieldColors
+import com.ticketreminder.ui.theme.glassTopBarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -137,6 +135,7 @@ fun RouteEditorScreen(
     recordBooking: (suspend (Route, LocalDate, BookingStatus) -> Long)? = null,
 ) {
     val view = LocalView.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
     // --- Form state ---
@@ -454,14 +453,16 @@ fun RouteEditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null)
+                        if (saving) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Save, contentDescription = null)
+                        }
                         Text(if (routeId == null && journeyDate == null && booking == null) "Route only" else "Save")
                     }
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
+            colors = glassTopBarColors(),
         )
 
         saveError?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }
@@ -479,6 +480,8 @@ fun RouteEditorScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = searchQuery,
+                    shape = MaterialTheme.shapes.large,
+                    colors = glassFieldColors(),
                     onValueChange = { newText: String ->
                         searchQuery = newText
                         showDropdown = newText.isNotBlank()
@@ -537,50 +540,28 @@ fun RouteEditorScreen(
                     }
                 }
 
-                // Dropdown results - AnimatedContent crossfade with loading skeleton.
-                AnimatedContent(
-                    targetState = if (showDropdown && searchResults.isNotEmpty()) searchResults else emptyList(),
-                    transitionSpec = {
-                        val isEnter = targetState.isNotEmpty()
-                        val enter: EnterTransition = if (isEnter) {
-                            fadeIn(animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)) +
-                                slideInVertically(
-                                    initialOffsetY = { -it },
-                                    animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing),
-                                )
-                        } else {
-                            fadeIn(animationSpec = tween(durationMillis = 0))
-                        }
-                        val exit: ExitTransition = if (isEnter) {
-                            fadeOut(animationSpec = tween(durationMillis = 0))
-                        } else {
-                            fadeOut(animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing)) +
-                                slideOutVertically(
-                                    targetOffsetY = { -it },
-                                    animationSpec = tween(durationMillis = MotionMedium, easing = MotionEasing),
-                                )
-                        }
-                        ContentTransform(enter, exit)
-                    },
-                ) { results ->
-                    if (results.isNotEmpty()) {
-                        Card(
+                // Resize the panel in place without animating a second list of tappable matches.
+                Box(Modifier.fillMaxWidth().animateContentSize(tween(MotionMedium, easing = MotionEasing))) {
+                    val results = searchResults
+                    val suggesting = showDropdown && searchQuery != "$trainNumber $trainName"
+                    if (suggesting && results.isNotEmpty()) {
+                        GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            strong = true,
                         ) {
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(300.dp),
+                                    .heightIn(max = 300.dp),
                             ) {
                                 items(results, key = { it.num }) { train ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(16.dp)
-                                            .clickable {
+                                            .clickable(enabled = !saving) {
                                                 trainNumber = train.num
                                                 trainName = train.name
                                                 fromCode = train.fromCode
@@ -589,8 +570,9 @@ fun RouteEditorScreen(
                                                 toName = train.toName
                                                 searchQuery = "${train.num} ${train.name}"
                                                 showDropdown = false
+                                                focusManager.clearFocus()
                                             }
-                                            .background(MaterialTheme.colorScheme.surface),
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
@@ -631,12 +613,13 @@ fun RouteEditorScreen(
                                 }
                             }
                         }
-                    } else if (isSearching) {
-                        Card(
+                    } else if (suggesting && isSearching) {
+                        GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            strong = true,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                                 repeat(3) {
@@ -726,6 +709,8 @@ fun RouteEditorScreen(
             // --- Route Name ---
             OutlinedTextField(
                 value = name,
+                shape = MaterialTheme.shapes.large,
+                colors = glassFieldColors(),
                 onValueChange = { newName: String ->
                     name = newName
                     nameTouched = true
@@ -750,6 +735,8 @@ fun RouteEditorScreen(
                 ) {
                     OutlinedTextField(
                         value = selectedClass?.let { "${it.code} - ${it.displayName}" } ?: "",
+                        shape = MaterialTheme.shapes.large,
+                        colors = glassFieldColors(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Select class") },
@@ -848,11 +835,13 @@ private fun TimetableCard(
     val isBlank = trainNumber.isBlank()
     val isLoading = state == ScheduleLoadState.LOADING
 
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = if (state == ScheduleLoadState.ERROR && !hasTimes) {
+                MaterialTheme.colorScheme.errorContainer
+            } else MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         border = BorderStroke(
             width = 1.dp,
@@ -864,7 +853,7 @@ private fun TimetableCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.animateContentSize(tween(MotionMedium, easing = MotionEasing)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -1062,24 +1051,21 @@ private fun TimetableEndpoint(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Keep the next-day marker visible even when a long arrival time needs the full width.
+        FlowRow(
+            modifier = Modifier.heightIn(min = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = time,
-                style = if (emphasizeTime) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                modifier = Modifier.padding(vertical = 2.dp),
             )
             if (dayOffset > 0) {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
@@ -1093,6 +1079,11 @@ private fun TimetableEndpoint(
                 }
             }
         }
+        Text(
+            text = time,
+            style = if (emphasizeTime) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
         Text(
             text = buildString {
                 append(code)
@@ -1121,11 +1112,16 @@ private fun TatkalCard(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Surface(
+    val tint by animateColorAsState(
+        if (enabled) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+        tween(MotionMedium, easing = MotionEasing),
+        label = "Tatkal indicator",
+    )
+    GlassSurface(
         onClick = onToggle,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = if (enabled) accent.copy(alpha = 0.10f)
+        color = if (enabled) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = 1.dp,
@@ -1142,8 +1138,7 @@ private fun TatkalCard(
                 modifier = Modifier
                     .size(40.dp)
                     .background(
-                        if (enabled) accent.copy(alpha = 0.18f)
-                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        tint.copy(alpha = 0.14f),
                         RoundedCornerShape(12.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -1151,7 +1146,7 @@ private fun TatkalCard(
                 Icon(
                     imageVector = Icons.Default.Flag,
                     contentDescription = null,
-                    tint = if (enabled) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = tint,
                     modifier = Modifier.size(20.dp),
                 )
             }

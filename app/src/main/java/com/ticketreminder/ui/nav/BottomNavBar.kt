@@ -1,6 +1,8 @@
 package com.ticketreminder.ui.nav
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -88,7 +90,7 @@ fun BottomNavBar(
     val colors = MaterialTheme.colorScheme
     val glass = LocalGlassEnabled.current
     val shape = RoundedCornerShape(22.dp)
-    Box(modifier.fillMaxWidth().glassBackdrop().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().glassPane(28.dp).padding(4.dp)) {
             val cell = maxWidth / bottomNavItems.size
             val index = bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -101,6 +103,9 @@ fun BottomNavBar(
                 bottomNavItems.forEach { item ->
                     val selected = item.route == currentRoute
                     val tint = if (selected) colors.onPrimaryContainer else colors.onSurface
+                    val iconSize by animateFloatAsState(
+                        if (selected) 1.09f else 1f, tween(MotionMedium, easing = MotionEasing), label = "Tab emphasis",
+                    )
                     Column(
                         Modifier.weight(1f).clip(shape)
                             .selectable(selected, role = Role.Tab, onClick = { onNavigate(item.route) })
@@ -109,7 +114,10 @@ fun BottomNavBar(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(if (selected) item.selectedIcon else item.unselectedIcon, null,
-                            modifier = Modifier.size(22.dp), tint = tint)
+                            modifier = Modifier.size(22.dp).graphicsLayer {
+                                scaleX = iconSize
+                                scaleY = iconSize
+                            }, tint = tint)
                         Text(
                             item.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall,

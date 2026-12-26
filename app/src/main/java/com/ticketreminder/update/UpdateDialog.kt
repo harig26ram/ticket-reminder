@@ -5,10 +5,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.ticketreminder.ui.theme.GlassAlertDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionShort
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +43,10 @@ fun UpdateDialog(
 ) {
     val info = state.updateInfo ?: return
 
-    AlertDialog(
+    val percent = ((state.downloadProgress ?: 0f).coerceIn(0f, 1f) * 100).toInt()
+    val progress by animateFloatAsState(percent / 100f, tween(MotionShort, easing = MotionEasing),
+        label = "Download progress")
+    GlassAlertDialog(
         onDismissRequest = { if (!state.isDownloading) onDismiss() },
         title = {
             Text(
@@ -50,36 +61,43 @@ fun UpdateDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "Version ${info.version}",
+                    text = if (info.tag.startsWith("test-")) "Test release · ${info.version}" else "Version ${info.version}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = info.releaseNotes.ifBlank { "Bug fixes and improvements." },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (state.isDownloading) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    LinearProgressIndicator(
-                        progress = { state.downloadProgress ?: 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                if (!state.isDownloading) {
                     Text(
-                        text = "Downloading... ${((state.downloadProgress ?: 0f) * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        text = info.releaseNotes.ifBlank { "Bug fixes and improvements." },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                AnimatedVisibility(visible = state.isDownloading) {
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                        if (percent == 0) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                        }
+                        Text(
+                            text = when (percent) {
+                                0 -> "Connecting to GitHub…"
+                                100 -> "Verifying update…"
+                                else -> "Downloading · $percent%"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
 
                 if (state.error != null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = state.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

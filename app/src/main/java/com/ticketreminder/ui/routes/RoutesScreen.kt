@@ -1,11 +1,13 @@
 package com.ticketreminder.ui.routes
 
-import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,9 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ticketreminder.data.Route
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.StaggerDelay
 
 /**
  * RoutesScreen — main screen showing all saved routes.
@@ -45,7 +50,6 @@ import com.ticketreminder.scheduling.PermissionGate
  * - [exactAlarmGranted]: Test seam for degraded-mode banner visibility.
  *   When false, shows a banner prompting user to grant exact alarm permission.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutesScreen(
     routes: List<Route>,
@@ -70,23 +74,24 @@ fun RoutesScreen(
         ) {
             // Degraded-mode banner at top
             if (showDegradedBanner) {
-                Card(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
                 ) {
-                    androidx.compose.foundation.layout.Row(
+                    Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        androidx.compose.foundation.layout.Row(
+                        Row(
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -127,34 +132,37 @@ fun RoutesScreen(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        GlassCard(
+                            onClick = onAddRoute,
+                            shape = RoundedCornerShape(24.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add route",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(64.dp),
-                            )
-                            Text(
-                                text = "No routes yet — add one",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(40.dp),
+                                )
+                                Text(
+                                    text = "No routes yet — add one",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 } else {
                     // Routes list with staggered entrance
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 100.dp), // Space for FAB
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 112.dp),
                     ) {
-                        itemsIndexed(routes) { index, route ->
+                        itemsIndexed(routes, key = { _, route -> route.id }) { index, route ->
                             RouteCard(
                                 route = route,
                                 index = index,
@@ -163,6 +171,11 @@ fun RoutesScreen(
                                 onNewTrip = { onNewTrip(route.id) },
                                 onTrack = { onTrackRoute(route) },
                                 onDelete = { onDeleteRoute(route.id) },
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(MotionMedium, index.coerceAtMost(3) * StaggerDelay, MotionEasing),
+                                    placementSpec = tween(MotionMedium, easing = MotionEasing),
+                                    fadeOutSpec = tween(MotionMedium / 2, easing = MotionEasing),
+                                ),
                             )
                         }
                     }

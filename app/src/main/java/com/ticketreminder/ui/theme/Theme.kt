@@ -201,7 +201,19 @@ fun AppTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val colorScheme = getThemeScheme(themeOption, darkTheme)
+    val base = getThemeScheme(themeOption, darkTheme)
+    // The secondary text also needs contrast where a pane crosses a bright area.
+    val colorScheme = if (LocalGlassEnabled.current && themeOption == ThemeOption.MIDNIGHT) {
+        if (darkTheme) base.copy(
+            onSurfaceVariant = Color(0xFFC0D1E1), outline = Color(0xFF91A9BE),
+            surfaceContainerLow = Color(0xFF162639), surfaceContainer = Color(0xFF1C3046),
+            surfaceContainerHigh = Color(0xFF20374E), surfaceContainerHighest = Color(0xFF29415A),
+        ) else base.copy(
+            onSurfaceVariant = Color(0xFF42546A), outline = Color(0xFF65778F),
+            surfaceContainerLow = Color(0xFFF6F9FF), surfaceContainer = Color(0xFFEEF4FC),
+            surfaceContainerHigh = Color(0xFFE4EDFA), surfaceContainerHighest = Color(0xFFDCE8F6),
+        )
+    } else base
 
     CompositionLocalProvider(LocalThemeOption provides themeOption) {
         MaterialTheme(

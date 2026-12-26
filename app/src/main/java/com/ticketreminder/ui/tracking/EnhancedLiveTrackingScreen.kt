@@ -6,18 +6,14 @@ import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,8 +25,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -41,9 +40,9 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SyncDisabled
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -53,7 +52,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,12 +63,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -85,10 +83,20 @@ import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.GlassSurface
+import com.ticketreminder.ui.theme.LocalGlassEnabled
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassPane
+import com.ticketreminder.ui.theme.glassTopBarColors
 import kotlinx.coroutines.delay
 
-private val OnTimeGreen = Color(0xFF22C55E)
-private val DelayAmber = Color(0xFFF59E0B)
+internal val ColorScheme.trackingOnTime: Color
+    get() = if (surface.luminance() < .5f) Color(0xFF64E99D) else Color(0xFF116138)
+
+internal val ColorScheme.trackingLate: Color
+    get() = if (surface.luminance() < .5f) Color(0xFFFFBF66) else Color(0xFF804000)
 
 /**
  * Enhanced LiveTrackingScreen — Material Design 3 live tracking.
@@ -116,7 +124,10 @@ fun EnhancedLiveTrackingScreen(
         value = catalog.searchTrains(trainNumber).firstOrNull { it.num == trainNumber }?.name.orEmpty()
     }
     val context = LocalContext.current
-    var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
+    var trackingResult by remember(trackingSource, trainNumber, journeyDate) {
+        mutableStateOf<TrackingResult>(TrackingResult.Loading)
+    }
+    var refreshing by remember { mutableStateOf(false) }
     var lastRefresh by remember { mutableStateOf(0L) }
     var autoRefresh by remember { mutableStateOf(true) }
     var refreshTick by remember { mutableStateOf(0) }
@@ -199,12 +210,18 @@ fun EnhancedLiveTrackingScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, trackingSource, trainNumber, journeyDate, refreshTick) {
         // A manual request runs once even with polling off. Pausing cancels the timer.
-        trackingResult = TrackingResult.Loading
+        // Retain the map, camera and scroll position while refreshing a loaded journey.
+        if (trackingResult !is TrackingResult.Success) trackingResult = TrackingResult.Loading
         var pending = true
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (pending || autoRefresh) {
-                trackingResult = trackingSource.track(trainNumber, journeyDate)
-                lastRefresh = System.currentTimeMillis()
+                refreshing = true
+                try {
+                    trackingResult = trackingSource.track(trainNumber, journeyDate)
+                    lastRefresh = System.currentTimeMillis()
+                } finally {
+                    refreshing = false
+                }
                 pending = false
                 if (!autoRefresh) break
                 delay(60_000)
@@ -213,6 +230,7 @@ fun EnhancedLiveTrackingScreen(
     }
 
     Scaffold(
+        containerColor = if (LocalGlassEnabled.current) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -279,13 +297,15 @@ fun EnhancedLiveTrackingScreen(
                     }
 
                     // Manual refresh / retry
-                    IconButton(onClick = { refreshTick++ }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                    IconButton(onClick = { refreshTick++ }, enabled = !refreshing) {
+                        if (refreshing && trackingResult is TrackingResult.Success) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                        }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
+                colors = glassTopBarColors(),
             )
         },
         modifier = modifier,
@@ -298,7 +318,10 @@ fun EnhancedLiveTrackingScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        modifier = Modifier.padding(24.dp).glassPane(20.dp).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         CircularProgressIndicator()
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
@@ -357,7 +380,7 @@ fun EnhancedLiveTrackingScreen(
 
                     // Live map card
                     item(key = "map") {
-                        Card(
+                        GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(300.dp),
@@ -381,13 +404,13 @@ fun EnhancedLiveTrackingScreen(
                                 )
                                 MapBadge(
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
+                                        .align(Alignment.TopStart)
                                         .padding(10.dp),
                                 )
                                 MapLegend(
                                     modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(10.dp),
+                                        .align(Alignment.BottomCenter)
+                                        .padding(start = 10.dp, end = 10.dp, bottom = 30.dp),
                                 )
                             }
                         }
@@ -458,10 +481,10 @@ fun EnhancedLiveTrackingScreen(
 /** Small "Live map" pill over the map card. */
 @Composable
 private fun MapBadge(modifier: Modifier = Modifier) {
-    Surface(
+    GlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+        strong = true,
+        shape = CircleShape,
         tonalElevation = 3.dp,
     ) {
         Row(
@@ -488,16 +511,17 @@ private fun MapBadge(modifier: Modifier = Modifier) {
 /** Compact legend explaining station dot colors on the tracking map. */
 @Composable
 private fun MapLegend(modifier: Modifier = Modifier) {
-    Surface(
+    GlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+        strong = true,
+        shape = RoundedCornerShape(14.dp),
         tonalElevation = 3.dp,
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             LegendDot("Passed", Color(0xFF22C55E))
             LegendDot("Current", Color(0xFF38BDF8))
@@ -533,23 +557,19 @@ private fun LegendDot(label: String, color: Color) {
 private fun LiveStatusCard(position: LiveTrainPosition) {
     val isOnTime = position.delayMinutes <= 0
     val statusColor by animateColorAsState(
-        targetValue = if (isOnTime) OnTimeGreen else DelayAmber,
-        animationSpec = tween(600),
+        targetValue = if (isOnTime) MaterialTheme.colorScheme.trackingOnTime else MaterialTheme.colorScheme.trackingLate,
+        animationSpec = tween(MotionMedium, easing = MotionEasing),
         label = "status-color",
     )
 
-    // Pulsing "live" ring: expands and fades, then restarts.
-    val pulse by rememberInfiniteTransition(label = "live-pulse").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1300, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "pulse-progress",
-    )
+    // A single pulse marks a fresh position without animating an idle card.
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(position.lastUpdated) {
+        pulse.snapTo(0f)
+        pulse.animateTo(1f, tween(MotionMedium * 2, easing = MotionEasing))
+    }
 
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -574,10 +594,10 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         modifier = Modifier
                             .size(14.dp)
                             .graphicsLayer {
-                                val scale = 0.7f + pulse * 0.9f
+                                val scale = 0.7f + pulse.value * 0.9f
                                 scaleX = scale
                                 scaleY = scale
-                                alpha = (1f - pulse) * 0.55f
+                                alpha = (1f - pulse.value) * 0.55f
                             }
                             .background(statusColor, CircleShape),
                     )
@@ -590,12 +610,11 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
 
                 Text(
                     text = if (isOnTime) "Live — On Time" else "Live — ${position.delayMinutes} min late",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = statusColor,
                 )
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 // Speed badge
                 Surface(
@@ -640,7 +659,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         text = position.currentStationName.ifBlank { "—" },
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -676,7 +695,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         text = position.nextStationName.ifBlank { "—" },
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -693,11 +712,11 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
     val progress = position.progressPercent.coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        animationSpec = tween(MotionMedium, easing = MotionEasing),
         label = "journey-progress",
     )
 
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -717,6 +736,7 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
             ) {
                 Text(
                     text = "Journey Progress",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -736,6 +756,7 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
+                    .progressSemantics(progress)
                     .clip(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
@@ -757,6 +778,7 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
             ) {
                 Text(
                     text = position.currentStationName.ifBlank { "Start" },
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -764,6 +786,8 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
                 )
                 Text(
                     text = position.nextStationName.ifBlank { "Destination" },
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.End,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -796,7 +820,7 @@ private fun StationTimelineRow(
     }
     val highlighted = station.status == StationStatus.CURRENT || nextStop
     val statusColor = when (station.status) {
-        StationStatus.PASSED -> OnTimeGreen
+        StationStatus.PASSED -> MaterialTheme.colorScheme.trackingOnTime
         StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
         StationStatus.UPCOMING -> if (nextStop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
         StationStatus.SKIPPED -> MaterialTheme.colorScheme.outlineVariant
@@ -832,7 +856,7 @@ private fun StationTimelineRow(
         }
 
         // Station info
-        Card(
+        GlassCard(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
@@ -887,7 +911,7 @@ private fun StationTimelineRow(
                             text = "Delayed by ${station.delayMinutes} min",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = DelayAmber,
+                            color = MaterialTheme.colorScheme.trackingLate,
                         )
                     }
                 }
@@ -896,10 +920,10 @@ private fun StationTimelineRow(
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = when (station.status) {
-                        StationStatus.PASSED -> OnTimeGreen.copy(alpha = 0.15f)
+                        StationStatus.PASSED -> MaterialTheme.colorScheme.trackingOnTime.copy(alpha = 0.15f)
                         StationStatus.CURRENT -> MaterialTheme.colorScheme.primaryContainer
                         StationStatus.UPCOMING -> if (station.delayMinutes > 0)
-                            DelayAmber.copy(alpha = 0.15f)
+                            MaterialTheme.colorScheme.trackingLate.copy(alpha = 0.15f)
                         else MaterialTheme.colorScheme.surfaceContainerHigh
                         StationStatus.SKIPPED -> MaterialTheme.colorScheme.surfaceContainerHigh
                     },
@@ -915,7 +939,7 @@ private fun StationTimelineRow(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = when (station.status) {
-                            StationStatus.PASSED -> OnTimeGreen
+                            StationStatus.PASSED -> MaterialTheme.colorScheme.trackingOnTime
                             StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
                             StationStatus.UPCOMING -> MaterialTheme.colorScheme.onSurface
                             StationStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -938,7 +962,7 @@ private fun ErrorState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(24.dp).glassPane(20.dp).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(

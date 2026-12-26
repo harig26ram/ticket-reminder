@@ -2,6 +2,7 @@ package com.ticketreminder.ui.routes
 
 import android.animation.ValueAnimator
 import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
@@ -40,15 +41,13 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Train
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -62,9 +61,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,8 +76,11 @@ import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.hasMapCoordinate
 import com.ticketreminder.ui.maps.pointFeature
 import com.ticketreminder.ui.maps.upsertGeoJson
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassFieldColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -115,7 +118,6 @@ private val RoutePalette = listOf("#818CF8", "#34D399", "#FBBF24", "#F472B6", "#
  * - Functional zoom / 3D-tilt / recenter map controls.
  * - Search filters the collapsible route sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeMapScreen(
     routes: List<Route>,
@@ -168,17 +170,14 @@ fun HomeMapScreen(
         }
     }
 
+    // Keep each result paired with its line color on the unfiltered map.
     val filteredRoutes = remember(routes, searchQuery) {
         val q = searchQuery.trim()
-        if (q.isBlank()) {
-            routes
-        } else {
-            routes.filter { route ->
-                route.name.contains(q, ignoreCase = true) ||
-                    route.trainNumber.contains(q, ignoreCase = true) ||
-                    route.fromStationCode.contains(q, ignoreCase = true) ||
-                    route.toStationCode.contains(q, ignoreCase = true)
-            }
+        routes.withIndex().filter { (_, route) ->
+            q.isBlank() || route.name.contains(q, ignoreCase = true) ||
+                route.trainNumber.contains(q, ignoreCase = true) ||
+                route.fromStationCode.contains(q, ignoreCase = true) ||
+                route.toStationCode.contains(q, ignoreCase = true)
         }
     }
 
@@ -255,18 +254,14 @@ fun HomeMapScreen(
 
         // Keep the toolbar directly above the sheet throughout its expansion.
         Column(Modifier.fillMaxSize()) {
-            Surface(
+            GlassSurface(
+                strong = true,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 shadowElevation = 6.dp,
             ) {
                 Row(
-                    modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.surface,
-                        )))
-                        .padding(8.dp),
+                    modifier = Modifier.padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -292,6 +287,7 @@ fun HomeMapScreen(
                             onValueChange = { searchQuery = it; sheetExpanded = true },
                             modifier = Modifier.weight(1f),
                             label = { Text("Search routes") },
+                            colors = glassFieldColors(),
                             leadingIcon = { Icon(Icons.Filled.Search, null) },
                             trailingIcon = if (searchQuery.isEmpty()) null else ({
                                 IconButton(onClick = { searchQuery = "" }) {
@@ -315,30 +311,42 @@ fun HomeMapScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                MapControlButton(
-                    onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn(), 250) },
-                    content = { Icon(Icons.Filled.Add, "Zoom in") },
-                )
-                MapControlButton(
-                    onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut(), 250) },
-                    content = { Icon(Icons.Filled.Remove, "Zoom out") },
-                )
-                MapControlButton(
-                    onClick = {
-                        is3D = !is3D
-                        map?.animateCamera(CameraUpdateFactory.tiltTo(if (is3D) 55.0 else 0.0), 400)
-                    },
-                    content = {
-                        Text(
-                            "3D", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            color = if (is3D) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                GlassSurface(
+                    shape = RoundedCornerShape(24.dp),
+                    strong = true,
+                    shadowElevation = 2.dp,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn(), 250) }) {
+                            Icon(Icons.Filled.Add, "Zoom in")
+                        }
+                        IconButton(onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut(), 250) }) {
+                            Icon(Icons.Filled.Remove, "Zoom out")
+                        }
+                        val tiltTint by animateColorAsState(
+                            if (is3D) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            tween(MotionMedium, easing = MotionEasing),
+                            label = "3D selection",
                         )
-                    },
-                )
-                MapControlButton(
-                    onClick = { fitTick++ },
-                    content = { Icon(Icons.Filled.Refresh, "Recenter on routes", Modifier.size(20.dp)) },
-                )
+                        IconToggleButton(
+                            checked = is3D,
+                            onCheckedChange = { checked ->
+                                is3D = checked
+                                map?.animateCamera(CameraUpdateFactory.tiltTo(if (checked) 55.0 else 0.0), 400)
+                            },
+                        ) {
+                            Text(
+                                "3D", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.background(tiltTint, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                color = if (is3D) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(onClick = { fitTick++ }) {
+                            Icon(Icons.Filled.Refresh, "Recenter on routes", Modifier.size(20.dp))
+                        }
+                    }
+                }
                 if (routes.isNotEmpty() || !sheetExpanded) {
                     Spacer(Modifier.weight(1f))
                     FloatingActionButton(
@@ -537,32 +545,12 @@ private fun fitCameraToHomeRoutes(
 }
 
 
-@Composable
-private fun MapControlButton(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.size(48.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            content()
-        }
-    }
-}
-
 /**
  * Collapsible bottom sheet showing saved routes (scrollable list, filtered by search).
  */
 @Composable
 private fun RoutesBottomSheet(
-    routes: List<Route>,
+    routes: List<IndexedValue<Route>>,
     totalRoutes: Int,
     expanded: Boolean,
     showNoMatch: Boolean,
@@ -578,7 +566,8 @@ private fun RoutesBottomSheet(
         animationSpec = tween(MotionMedium, easing = MotionEasing),
         label = "routes-chevron",
     )
-    Surface(
+    GlassSurface(
+        strong = true,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -590,48 +579,38 @@ private fun RoutesBottomSheet(
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 16.dp),
         ) {
-            // Drag handle (tap to expand/collapse)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleExpanded)
+            // A single target for the handle, title and disclosure arrow.
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClick = onToggleExpanded)
                     .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .width(40.dp)
                         .height(4.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(2.dp),
-                        ),
+                        .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
                 )
-            }
-
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (totalRoutes == 0) "No routes yet" else "Your Routes",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-
                 Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Text(
+                        text = if (totalRoutes == 0) "No routes yet" else "Your Routes",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
                     if (totalRoutes > 0) Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
-                            text = if (routes.size == totalRoutes) "${totalRoutes} active"
+                            text = if (routes.size == totalRoutes) "$totalRoutes active"
                             else "${routes.size} of $totalRoutes",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium,
@@ -639,13 +618,11 @@ private fun RoutesBottomSheet(
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    IconButton(onClick = onToggleExpanded) {
-                        Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (expanded) "Collapse routes" else "Expand routes",
-                            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse routes" else "Expand routes",
+                        modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                    )
                 }
             }
 
@@ -683,10 +660,10 @@ private fun RoutesBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 4.dp),
                     ) {
-                        items(routes, key = { it.id }) { route ->
+                        items(routes, key = { it.value.id }) { (index, route) ->
                             HomeRouteCard(
                                 route = route,
-                                index = routes.indexOf(route),
+                                index = index,
                                 onClick = { onEditRoute(route.id) },
                                 onNewTrip = { onNewTrip(route.id) },
                                 onTrack = { onTrackRoute(route) },
@@ -715,9 +692,9 @@ private fun HomeRouteCard(
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
     val lineColor = Color(android.graphics.Color.parseColor(RoutePalette[index % RoutePalette.size]))
 
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
@@ -732,13 +709,13 @@ private fun HomeRouteCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(lineColor.copy(alpha = 0.20f), RoundedCornerShape(12.dp)),
+                    .background(lineColor, RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Train,
                     contentDescription = null,
-                    tint = lineColor,
+                    tint = Color(0xFF111B2B),
                     modifier = Modifier.size(22.dp),
                 )
             }

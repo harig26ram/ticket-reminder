@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,8 @@ import com.ticketreminder.ui.stations.Station3DView
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.MotionShort
+import com.ticketreminder.ui.theme.glassBackdrop
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.EnhancedLiveTrackingScreen
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
@@ -89,32 +92,32 @@ import kotlinx.coroutines.launch
 /**
  * Screen transitions — defined once, driven by the Motion.kt tokens.
  *
- * Push: the incoming screen slides in ¼-width from the right while both screens
+ * Push: the incoming screen slides in ⅛-width from the right while both screens
  * crossfade; pop mirrors it. Bottom tabs override these with a plain crossfade
  * so the NavigationBar indicator morph is the only motion (Material 3 guidance).
  * NavHost applies these to predictive back automatically (navigation-compose 2.9).
  */
 private val pushEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
     fadeIn(tween(MotionMedium, easing = MotionEasing)) +
-        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 4 }
+        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 8 }
 }
 private val pushExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    fadeOut(tween(MotionMedium, easing = MotionEasing)) +
-        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 4 }
+    fadeOut(tween(MotionShort, easing = MotionEasing)) +
+        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 8 }
 }
 private val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
     fadeIn(tween(MotionMedium, easing = MotionEasing)) +
-        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 4 }
+        slideInHorizontally(tween(MotionMedium, easing = MotionEasing)) { -it / 8 }
 }
 private val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    fadeOut(tween(MotionMedium, easing = MotionEasing)) +
-        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 4 }
+    fadeOut(tween(MotionShort, easing = MotionEasing)) +
+        slideOutHorizontally(tween(MotionMedium, easing = MotionEasing)) { it / 8 }
 }
 private val tabEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
     fadeIn(tween(MotionMedium, easing = MotionEasing))
 }
 private val tabExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    fadeOut(tween(MotionMedium, easing = MotionEasing))
+    fadeOut(tween(MotionShort, easing = MotionEasing))
 }
 
 /**
@@ -180,12 +183,15 @@ internal fun AppNavHost(
     val bottomNavRoutes = remember { bottomNavItems.map { it.route }.toSet() }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().glassBackdrop(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             if (currentRoute in bottomNavRoutes) {
                 BottomNavBar(
                     currentRoute = currentRoute,
                     onNavigate = { route ->
-                        navController.navigate(route) {
+                        if (route != currentRoute) navController.navigate(route) {
                             popUpTo("home_map") { saveState = true }
                             launchSingleTop = true
                             restoreState = true
@@ -198,7 +204,7 @@ internal fun AppNavHost(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
             enterTransition = pushEnter,
             exitTransition = pushExit,
             popEnterTransition = popEnter,

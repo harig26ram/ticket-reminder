@@ -1,5 +1,7 @@
 package com.ticketreminder.ui.tracking
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,16 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.PositionInterpolator
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassPane
+import com.ticketreminder.ui.theme.glassTopBarColors
 import kotlinx.coroutines.delay
 
 /**
@@ -79,6 +83,7 @@ fun LiveTrackingScreen(
     Column(modifier = modifier.fillMaxSize()) {
         // Top bar
         TopAppBar(
+            colors = glassTopBarColors(),
             title = { Text("Live Tracking") },
             navigationIcon = {
                 TextButton(onClick = onBack) { Text("←") }
@@ -99,6 +104,7 @@ fun LiveTrackingScreen(
             // Train header
             item {
                 Row(
+                    modifier = Modifier.fillMaxWidth().glassPane(20.dp).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -180,7 +186,8 @@ fun LiveTrackingScreen(
                             showAllStations = expanded,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(240.dp),
+                                .height(240.dp)
+                                .glassPane(20.dp),
                         )
                     }
 
@@ -192,8 +199,8 @@ fun LiveTrackingScreen(
                     item {
                         StationStopsHeader(success.stations, expanded) { expanded = !expanded }
                     }
-                    items(success.stations.visibleStations(expanded)) { (_, station) ->
-                        TrackingStationRow(station = station)
+                    items(success.stations.visibleStations(expanded), key = { "station-${it.index}" }) { (_, station) ->
+                        TrackingStationRow(station = station, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -203,7 +210,9 @@ fun LiveTrackingScreen(
 
 @Composable
 private fun LiveStatusCard(position: LiveTrainPosition) {
-    Card(
+    val statusColor = if (position.delayMinutes <= 0) MaterialTheme.colorScheme.trackingOnTime
+        else MaterialTheme.colorScheme.trackingLate
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -224,7 +233,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                     modifier = Modifier
                         .size(8.dp)
                         .background(
-                            color = if (position.delayMinutes <= 0) Color(0xFF22C55E) else Color(0xFFEF4444),
+                            color = statusColor,
                             shape = RoundedCornerShape(4.dp),
                         ),
                 )
@@ -232,7 +241,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                     text = if (position.delayMinutes <= 0) "Live — On time" else "Live — ${position.delayMinutes} min late",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (position.delayMinutes <= 0) Color(0xFF22C55E) else Color(0xFFEF4444),
+                    color = statusColor,
                 )
             }
 
@@ -294,7 +303,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         text = if (position.delayMinutes <= 0) "On time" else "+${position.delayMinutes} min",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (position.delayMinutes <= 0) Color(0xFF22C55E) else Color(0xFFEF4444),
+                        color = statusColor,
                     )
                 }
             }
@@ -304,7 +313,9 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
 
 @Composable
 private fun JourneyProgressBar(progress: Float) {
-    Column {
+    val target = progress.coerceIn(0f, 1f)
+    val displayed by animateFloatAsState(target, tween(MotionMedium, easing = MotionEasing), label = "journey-progress")
+    Column(Modifier.fillMaxWidth().glassPane(16.dp).padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,7 +326,7 @@ private fun JourneyProgressBar(progress: Float) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "${(progress * 100).toInt()}%",
+                text = "${(displayed * 100).toInt()}%",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
@@ -326,6 +337,7 @@ private fun JourneyProgressBar(progress: Float) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
+                .progressSemantics(target)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shape = RoundedCornerShape(3.dp),
@@ -333,7 +345,7 @@ private fun JourneyProgressBar(progress: Float) {
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .fillMaxWidth(displayed)
                     .height(6.dp)
                     .background(
                         color = MaterialTheme.colorScheme.primary,
@@ -345,9 +357,9 @@ private fun JourneyProgressBar(progress: Float) {
 }
 
 @Composable
-private fun TrackingStationRow(station: TrackingStation) {
+private fun TrackingStationRow(station: TrackingStation, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().glassPane(16.dp).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -358,7 +370,7 @@ private fun TrackingStationRow(station: TrackingStation) {
                 .size(12.dp)
                 .background(
                     color = when (station.status) {
-                        StationStatus.PASSED -> Color(0xFF22C55E)
+                        StationStatus.PASSED -> MaterialTheme.colorScheme.trackingOnTime
                         StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
                         StationStatus.UPCOMING -> MaterialTheme.colorScheme.outline
                         StationStatus.SKIPPED -> MaterialTheme.colorScheme.outlineVariant
@@ -405,9 +417,10 @@ private fun TrackingStationRow(station: TrackingStation) {
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = when (station.status) {
-                StationStatus.PASSED -> Color(0xFF22C55E)
+                StationStatus.PASSED -> MaterialTheme.colorScheme.trackingOnTime
                 StationStatus.CURRENT -> MaterialTheme.colorScheme.primary
-                StationStatus.UPCOMING -> if (station.delayMinutes > 0) Color(0xFFEF4444) else Color(0xFF22C55E)
+                StationStatus.UPCOMING -> if (station.delayMinutes > 0) MaterialTheme.colorScheme.trackingLate
+                    else MaterialTheme.colorScheme.trackingOnTime
                 StationStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
             },
             modifier = Modifier.padding(top = 4.dp),
@@ -417,7 +430,7 @@ private fun TrackingStationRow(station: TrackingStation) {
 
 @Composable
 private fun ErrorCard(message: String, onRetry: () -> Unit) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,

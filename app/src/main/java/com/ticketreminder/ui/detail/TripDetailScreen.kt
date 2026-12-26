@@ -3,10 +3,14 @@ package com.ticketreminder.ui.detail
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,8 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,16 +29,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.HourglassFull
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.runtime.Composable
@@ -46,6 +50,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +66,10 @@ import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.toDraft
 import com.ticketreminder.ui.newtrip.ReminderPermissions
 import com.ticketreminder.ui.booking.BookingStatusField
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassTopBarColors
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -209,7 +218,7 @@ fun TripDetailScreen(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
-                        Icons.Default.ArrowBack,
+                        Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
                     )
                 }
@@ -219,9 +228,7 @@ fun TripDetailScreen(
                     openIrctc(context, "https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en")
                 }) { Text("Check PNR") }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
+            colors = glassTopBarColors(),
         )
 
         // Timeline
@@ -238,9 +245,14 @@ fun TripDetailScreen(
             val noAlerts = mergedReminders.all { it.state == AlertState.SKIPPED } &&
                 mergedReminders.any { it.fireAt.isAfter(clock.now) }
             if (noAlerts) {
-                item { Text("No alarms set. To add reminders, choose this route and date under Routes.") }
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth().animateItem()) {
+                        Text("No alarms set. To add reminders, choose this route and date under Routes.",
+                            modifier = Modifier.padding(16.dp))
+                    }
+                }
             }
-            items(if (noAlerts) emptyList() else mergedReminders) { reminder ->
+            items(if (noAlerts) emptyList() else mergedReminders, key = { it.type }) { reminder ->
                 val idx = mergedReminders.indexOf(reminder)
                 val countdown = countdownStrings.value[idx]
                 val icon = reminderIcons[reminder.type] ?: Icons.Default.Schedule
@@ -261,7 +273,7 @@ fun TripDetailScreen(
             }
 
             // Journey summary card at the bottom
-            item {
+            item(key = "summary") {
                 Box(modifier = Modifier.animateItem()) {
                     currentRoute?.let { r ->
                         JourneySummaryCard(route = r)
@@ -270,7 +282,7 @@ fun TripDetailScreen(
             }
 
             // Live Track button
-            item {
+            item(key = "tracking") {
                 androidx.compose.material3.OutlinedButton(
                     onClick = onTrack,
                     modifier = Modifier
@@ -283,7 +295,7 @@ fun TripDetailScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("📍", style = MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
                         Text("Live Track", style = MaterialTheme.typography.labelLarge)
                     }
@@ -310,17 +322,17 @@ fun TripDetailCard(
     val isSkipped = reminder.state == AlertState.SKIPPED
     val isDimmed = isFired || isSkipped
 
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
         colors = if (isDimmed) {
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),
-                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             CardDefaults.cardColors()
         },
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -340,7 +352,7 @@ fun TripDetailCard(
                         imageVector = icon,
                         contentDescription = label,
                         modifier = Modifier.size(24.dp),
-                        tint = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary,
+                        tint = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                     )
                 }
 
@@ -353,12 +365,12 @@ fun TripDetailCard(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                        color = if (isDimmed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
+                        color = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = reminder.fireAt.format(dateTimeFormatter),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -381,7 +393,7 @@ fun TripDetailCard(
                 Text(
                     text = if (isPast) "Alert time passed" else "Alert in $countdown",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = if (isPast || isDimmed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.primary,
+                    color = if (isPast || isDimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -399,12 +411,12 @@ fun TripDetailCard(
                         imageVector = Icons.Default.Info,
                         contentDescription = "Skipped info",
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        tint = MaterialTheme.colorScheme.error,
                     )
                     Text(
                         text = "Skipped · $explanation",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -458,13 +470,16 @@ fun StateBadge(state: AlertState, isSkipped: Boolean) {
         }
     }
 
+    val fill by animateColorAsState(
+        targetValue = backgroundColor,
+        animationSpec = tween(MotionMedium, easing = MotionEasing),
+        label = "Reminder status",
+    )
     Box(
         modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .background(
-                color = backgroundColor,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            ),
+            .background(fill, RoundedCornerShape(8.dp))
+            .animateContentSize(tween(MotionMedium, easing = MotionEasing))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -489,7 +504,7 @@ fun StateBadge(state: AlertState, isSkipped: Boolean) {
 fun JourneySummaryCard(route: Route) {
     val badgeColor = travelClassBadgeColor(route.travelClass)
 
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -507,11 +522,8 @@ fun JourneySummaryCard(route: Route) {
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                        ),
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -529,53 +541,45 @@ fun JourneySummaryCard(route: Route) {
                 )
             }
 
-            // FROM → TO
-            Row(
+            // Keep the endpoints together and allow the badges to wrap on narrow screens.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = route.fromStationCode,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Icon(
-                    imageVector = Icons.Default.ArrowForward,
-                    contentDescription = "to",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = route.toStationCode,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    val stationStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                    Text(route.fromStationCode, style = stationStyle)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "to",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(route.toStationCode, style = stationStyle)
+                }
                 // Travel class badge
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                        .background(
-                            color = badgeColor,
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        ),
+                        .background(badgeColor, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = route.travelClass.code,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
+                        color = if (badgeColor.luminance() > .18f) Color.Black else Color.White,
                     )
                 }
                 if (route.tatkalEnabled) {
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                            ),
+                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

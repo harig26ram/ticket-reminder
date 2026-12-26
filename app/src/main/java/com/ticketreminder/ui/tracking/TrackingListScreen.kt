@@ -1,17 +1,25 @@
 ﻿package com.ticketreminder.ui.tracking
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.core.Clock
@@ -20,7 +28,11 @@ import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.ui.booking.BookingStatusField
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassFieldColors
+import com.ticketreminder.ui.theme.glassPane
 import java.time.LocalDate
 
 internal fun Clock.trackingDay(): LocalDate = now.withZoneSameInstant(IST).toLocalDate()
@@ -49,10 +61,21 @@ fun TrackingListScreen(
     onAddTrip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var trainNumber by remember { mutableStateOf("") }
-    var editedDate by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+    var trainNumber by rememberSaveable { mutableStateOf("") }
+    var editedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val journeyDate = editedDate ?: today.toString()
-    var trainError by remember { mutableStateOf<String?>(null) }
+    var trainError by rememberSaveable { mutableStateOf(false) }
+    var dateError by rememberSaveable { mutableStateOf(false) }
+
+    fun track() {
+        trainError = trainNumber.length < 4
+        dateError = runCatching { LocalDate.parse(journeyDate) }.isFailure
+        if (!trainError && !dateError) {
+            focus.clearFocus()
+            onTrackTrain(trainNumber, journeyDate)
+        }
+    }
 
     val routeById = remember(routes) { routes.associateBy { it.id } }
     var history by rememberSaveable { mutableStateOf(false) }
@@ -63,7 +86,7 @@ fun TrackingListScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -75,7 +98,7 @@ fun TrackingListScreen(
             )
         }
         item {
-            Card(
+            GlassCard(
                 onClick = onOpenRadar, modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(20.dp),
@@ -96,49 +119,53 @@ fun TrackingListScreen(
 
         // Quick track card
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            GlassCard(
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.animateContentSize(tween(MotionMedium, easing = MotionEasing)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text("Quick track", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
                     OutlinedTextField(
                         value = trainNumber,
                         onValueChange = {
                             trainNumber = it.filter { c -> c.isDigit() }.take(6)
-                            trainError = null
+                            trainError = false
                         },
                         label = { Text("Train number") },
                         placeholder = { Text("e.g. 12951") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        isError = trainError != null,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        isError = trainError,
                         supportingText = {
-                            if (trainError != null) Text(trainError!!) else Text("5-digit train number")
-                        }
+                            Text(if (trainError) "Enter a valid train number" else "5-digit train number")
+                        },
                     )
 
                     OutlinedTextField(
                         value = journeyDate,
-                        onValueChange = { editedDate = it.trim() },
+                        onValueChange = { editedDate = it.trim(); dateError = false },
                         label = { Text("Journey date (YYYY-MM-DD)") },
                         placeholder = { Text(today.toString()) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { track() }),
+                        isError = dateError,
+                        supportingText = if (dateError) ({ Text("Use date format YYYY-MM-DD") }) else null,
                     )
 
                     Button(
-                        onClick = {
-                            val tn = trainNumber.trim()
-                            val jd = journeyDate.trim()
-                            when {
-                                tn.length < 4 -> trainError = "Enter a valid train number"
-                                runCatching { LocalDate.parse(jd) }.isFailure -> trainError = "Use date format YYYY-MM-DD"
-                                else -> onTrackTrain(tn, jd)
-                            }
-                        },
+                        onClick = ::track,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
@@ -152,7 +179,7 @@ fun TrackingListScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             recentTrains.take(4).forEach { t ->
                                 AssistChip(
-                                    onClick = { trainNumber = t },
+                                    onClick = { trainNumber = t; trainError = false },
                                     label = { Text(t) },
                                 )
                             }
@@ -182,7 +209,10 @@ fun TrackingListScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().glassPane(20.dp).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedButton(onClick = onAddBooking, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ConfirmationNumber, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -195,16 +225,17 @@ fun TrackingListScreen(
                 }
                 Text("You can also share a ticket or PNR status screenshot to Ticket Reminder. Review the details before saving.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !history, onClick = { history = false }, label = { Text("Current") })
                     FilterChip(selected = history, onClick = { history = true }, label = { Text("Past trips") })
                 }
             }
         }
         if (activeTrips.isEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
+            item(key = "empty-$history") {
+                GlassCard(
+                    modifier = Modifier.animateItem(),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
                     Column(
@@ -236,6 +267,7 @@ fun TrackingListScreen(
                         trip = trip,
                         appDao = appDao,
                         route = route,
+                        modifier = Modifier.animateItem(),
                         onView = { onViewTrip(trip.id) },
                         onTrack = { onTrackTrip(trip.id) },
                     )
@@ -257,9 +289,9 @@ private fun TripTrackingCard(
     onTrack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {

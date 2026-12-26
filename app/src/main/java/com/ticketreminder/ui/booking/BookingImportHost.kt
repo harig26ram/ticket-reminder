@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +14,8 @@ import com.ticketreminder.core.IST
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.recordBooking
 import com.ticketreminder.ui.editor.RouteEditorScreen
+import com.ticketreminder.ui.theme.GlassAlertDialog
+import com.ticketreminder.ui.theme.glassBackdrop
 import kotlinx.coroutines.flow.combine
 
 @Composable
@@ -25,7 +28,7 @@ internal fun BookingImportHost(
     onSaved: (Long) -> Unit,
 ) {
     if (scanning) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = onClose,
             icon = { CircularProgressIndicator() },
             title = { Text("Reading ticket") },
@@ -35,7 +38,7 @@ internal fun BookingImportHost(
         return
     }
     if (details == null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = onClose,
             title = { Text("Couldn’t read the booking") },
             text = { Text("Use one clear English ticket showing the train number and date. Choose a screenshot or an unlocked PDF up to 6 pages and 16 MB. You can also share plain text or add the booking manually.") },
@@ -68,7 +71,11 @@ internal fun BookingImportHost(
             onDismissRequest = { newRoute = null },
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
         ) {
-            Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+            Surface(
+                modifier = Modifier.fillMaxSize().glassBackdrop().systemBarsPadding(),
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            ) {
                 RouteEditorScreen(
                     routeId = null, onSaved = { id -> id?.let(onSaved) },
                     onBack = { newRoute = null }, clock = clock, scheduler = container.exactAlarmScheduler,

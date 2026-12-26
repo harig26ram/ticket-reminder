@@ -9,6 +9,20 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,21 +36,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.ticketreminder.ui.theme.GlassCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsRailway
+import com.ticketreminder.ui.tracking.TrainLivery
+import com.ticketreminder.ui.tracking.trainModel
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.AlertDialog
+import com.ticketreminder.ui.theme.GlassAlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,12 +65,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ticketreminder.R
 import com.ticketreminder.scheduling.PermissionGate
-import com.ticketreminder.ui.theme.AppTheme
+import com.ticketreminder.ui.theme.glassPane
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.StaggerDelay
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 
 /**
@@ -65,7 +78,7 @@ import kotlinx.coroutines.launch
  * 2. Exact alarm permission — explanation + button to request SCHEDULE_EXACT_ALARM
  *    (and POST_NOTIFICATIONS runtime request); shows current permission state after return
  * 3. Widget setup hint — "Add the Booking Reminder widget from your home screen"
- *    + illustration placeholder + "Get started" → onDone (sets pref)
+ *    + sample reminder + "Get started" → onDone (sets pref)
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -74,34 +87,40 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    // Page 2: Exact alarm permission launcher
     val exactAlarmLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        // Page will recompose and show updated state
-    }
-
-    // Page 2: POST_NOTIFICATIONS permission launcher (Android 13+)
+        ActivityResultContracts.StartActivityForResult(),
+    ) {}
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        // Page will recompose and show updated state
-    }
+        ActivityResultContracts.RequestPermission(),
+    ) {}
 
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-    ) { page ->
-        when (page) {
-            0 -> WelcomePage(onNext = { scope.launch { pagerState.animateScrollToPage(1) } })
-            1 -> ExactAlarmPermissionPage(
-                context = context,
-                permissionGate = PermissionGate.DEFAULT,
-                exactAlarmLauncher = exactAlarmLauncher,
-                notificationPermissionLauncher = notificationPermissionLauncher,
-                onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
-            )
-            2 -> WidgetSetupPage(onGetStarted = onDone)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier.padding(top = 12.dp, bottom = 6.dp).semantics {
+                contentDescription = "Step ${pagerState.currentPage + 1} of 3"
+            },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(3) { index ->
+                val active = index == pagerState.currentPage
+                val width by animateDpAsState(if (active) 28.dp else 8.dp,
+                    tween(MotionMedium, easing = MotionEasing), label = "Setup step")
+                val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(.45f)
+                Spacer(Modifier.height(7.dp).width(width).background(color, CircleShape))
+            }
+        }
+        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+            when (page) {
+                0 -> WelcomePage(onNext = { scope.launch { pagerState.animateScrollToPage(1) } })
+                1 -> ExactAlarmPermissionPage(
+                    context = context,
+                    permissionGate = PermissionGate.DEFAULT,
+                    exactAlarmLauncher = exactAlarmLauncher,
+                    notificationPermissionLauncher = notificationPermissionLauncher,
+                    onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
+                )
+                2 -> WidgetSetupPage(onGetStarted = onDone)
+            }
         }
     }
 }
@@ -109,42 +128,48 @@ fun OnboardingScreen(onDone: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WelcomePage(onNext: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().glassPane(32.dp).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Icon(
-                imageVector = Icons.Default.DirectionsRailway,
-                contentDescription = "Train icon",
-                modifier = Modifier.size(96.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "Booking Reminder",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "Never miss your train ticket booking window",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+            val train = remember { trainModel(TrainLivery.VANDE_BHARAT).asImageBitmap() }
+            val arrival = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                arrival.animateTo(1f, tween(MotionMedium * 2, easing = MotionEasing))
             }
-            Button(
-                onClick = onNext,
-                modifier = Modifier.padding(top = 16.dp),
-            ) {
+            Box(Modifier.fillMaxWidth().height(176.dp), contentAlignment = Alignment.Center) {
+                val track = MaterialTheme.colorScheme.onSurfaceVariant
+                val glow = MaterialTheme.colorScheme.primaryContainer
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(glow, size.height * .42f, center)
+                    val tangent = Offset(1f, .7f)
+                    val origin = center + Offset(0f, 30.dp.toPx())
+                    for (i in -7..7) {
+                        val tie = origin + tangent * (i * 13.dp.toPx())
+                        val side = Offset(-1f, .7f) * 19.dp.toPx()
+                        drawLine(track.copy(.22f), tie - side, tie + side, 3.dp.toPx())
+                    }
+                    for (side in listOf(-1f, 1f)) {
+                        val rail = origin + Offset(-1f, .7f) * (side * 12.dp.toPx())
+                        val span = tangent * 94.dp.toPx()
+                        drawLine(track.copy(.42f), rail - span, rail + span, 2.dp.toPx())
+                    }
+                }
+                Image(train, contentDescription = "Train icon", modifier = Modifier.size(168.dp).graphicsLayer {
+                    translationX = (arrival.value - 1f) * size.width * .35f
+                    translationY = translationX * .7f
+                    alpha = arrival.value
+                })
+            }
+            Text("Booking Reminder", style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Text("Choose a train and a journey date. Get an alert before general or Tatkal booking opens.",
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center)
+            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
                 Text("Set up reminders", style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -164,10 +189,10 @@ private fun ExactAlarmPermissionPage(
     val notificationGranted = remember { mutableStateOf(checkNotificationPermission(context)) }
     var showTatkalHelp by remember { mutableStateOf(false) }
 
-    // Refresh permission state when page becomes visible
-    LaunchedEffect(Unit) {
+    LifecycleResumeEffect(Unit) {
         exactAlarmGranted.value = permissionGate.canScheduleExact(context)
         notificationGranted.value = checkNotificationPermission(context)
+        onPauseOrDispose { }
     }
 
     Box(
@@ -221,7 +246,7 @@ private fun ExactAlarmPermissionPage(
             }
 
             // Permission status card
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -283,7 +308,7 @@ private fun ExactAlarmPermissionPage(
 
             // POST_NOTIFICATIONS status (Android 13+)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Card(
+                GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -353,7 +378,7 @@ private fun ExactAlarmPermissionPage(
     }
     // Tatkal help dialog
     if (showTatkalHelp) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showTatkalHelp = false },
             title = { Text("Tatkal Booking") },
             text = {
@@ -380,18 +405,18 @@ private fun ExactAlarmPermissionPage(
 @Composable
 private fun WidgetSetupPage(onGetStarted: () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Icon(
                 imageVector = Icons.Default.Widgets,
                 contentDescription = "Widget icon",
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
 
@@ -415,36 +440,12 @@ private fun WidgetSetupPage(onGetStarted: () -> Unit) {
                 )
             }
 
-            // Illustration placeholder
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-                    .padding(vertical = 16.dp),
-                colors = androidx.compose.material3.CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Widgets,
-                            contentDescription = "Widget preview placeholder",
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        )
-                        Text(
-                            text = "Widget preview",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        )
-                    }
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Widget preview", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("20602   BDNK → MAS", style = MaterialTheme.typography.titleMedium)
+                    Text("Opening day alert in 30 min", style = MaterialTheme.typography.bodyMedium)
+                    Text("Open IRCTC", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
 

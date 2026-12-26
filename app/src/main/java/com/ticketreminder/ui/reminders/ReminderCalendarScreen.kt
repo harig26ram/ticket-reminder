@@ -1,6 +1,7 @@
 package com.ticketreminder.ui.reminders
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +49,7 @@ internal fun ReminderCalendarScreen(
     val visible = selection?.let { day -> groups.filterKeys { it == day } } ?: groups
     val colors = MaterialTheme.colorScheme
     LazyColumn(
-        modifier = Modifier.fillMaxSize().glassBackdrop(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -146,6 +146,10 @@ private fun MonthDays(
                         val day = month.atDay(number)
                         val count = groups[day]?.size ?: 0
                         val active = day == selection
+                        val selectionColor by animateColorAsState(
+                            if (active) colors.primary else colors.primary.copy(alpha = 0f),
+                            tween(MotionShort, easing = MotionEasing), label = "Selected day",
+                        )
                         val label = day.format(spokenDate) + ", $count " + if (count == 1) "reminder" else "reminders"
                         Box(
                             Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
@@ -156,7 +160,7 @@ private fun MonthDays(
                             Column(
                                 Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp)
                                     .then(if (day == today && !active) Modifier.border(1.dp, colors.primary, CircleShape) else Modifier)
-                                    .background(if (active) colors.primary else Color.Transparent, CircleShape)
+                                    .background(selectionColor, CircleShape)
                                     .padding(3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,

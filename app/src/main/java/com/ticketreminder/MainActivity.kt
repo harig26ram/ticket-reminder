@@ -46,8 +46,8 @@ class MainActivity : ComponentActivity() {
             val themeModeName by container.themeMode.collectAsStateWithLifecycle()
             val themeMode = runCatching { ThemeMode.valueOf(themeModeName) }.getOrDefault(ThemeMode.SYSTEM)
             var glass by remember { mutableStateOf(container.prefs.getBoolean("liquid_glass", true)) }
-            AppTheme(themeMode = themeMode) {
-                CompositionLocalProvider(LocalGlassEnabled provides glass) {
+            CompositionLocalProvider(LocalGlassEnabled provides glass) {
+                AppTheme(themeMode = themeMode) {
                     AppNavHost(container = container, shares = shares, scanner = scanner) { enabled ->
                         glass = enabled
                         container.prefs.edit { putBoolean("liquid_glass", enabled) }

@@ -5,6 +5,13 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -31,6 +39,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.ticketreminder.core.IST
 import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.tracking.*
+import com.ticketreminder.ui.theme.GlassSurface
+import com.ticketreminder.ui.theme.MotionEasing
+import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassFieldColors
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -134,13 +146,19 @@ internal fun TrainRadarScreen(
             null -> "Can’t reach Loko. Retrying automatically."
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         RadarMap(trains, selected, trainLivery(name), reset, ::select, Modifier.fillMaxSize())
-        Surface(
-            Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
+        // Keep both panels reachable and a strip of map interactive on short displays.
+        GlassSurface(
+            modifier = Modifier.align(Alignment.TopCenter)
+                .heightIn(max = if (snapshot == null) maxHeight else maxHeight * .5f)
+                .padding(12.dp).widthIn(max = 560.dp).fillMaxWidth(),
+            strong = true, shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
         ) {
-            Column(Modifier.padding(8.dp)) {
+            Column(
+                Modifier.animateContentSize(tween(MotionMedium, easing = MotionEasing))
+                    .verticalScroll(rememberScrollState()).padding(8.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     Column(Modifier.weight(1f)) {
@@ -163,6 +181,7 @@ internal fun TrainRadarScreen(
                         modifier = Modifier.weight(1f), singleLine = true, label = { Text("Train no.") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(14.dp),
+                        colors = glassFieldColors(),
                         trailingIcon = if (query.isEmpty()) null else ({
                             IconButton(onClick = { query = ""; selectedId = null }) {
                                 Icon(Icons.Filled.Close, "Clear search")
@@ -198,24 +217,37 @@ internal fun TrainRadarScreen(
                 }
             }
         }
-        if (snapshot == null) return@Box
-        Surface(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 26.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp,
+        val report = snapshot ?: return@BoxWithConstraints
+        GlassSurface(
+            modifier = Modifier.align(Alignment.BottomCenter).heightIn(max = maxHeight * .45f)
+                .padding(start = 12.dp, end = 12.dp, bottom = 30.dp).widthIn(max = 560.dp).fillMaxWidth(),
+            strong = true, shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
         ) {
-            AnimatedContent(targetState = selected, label = "radar-train") { train ->
+            AnimatedContent(
+                targetState = selected,
+                contentKey = { it?.id },
+                transitionSpec = {
+                    (fadeIn(tween(MotionMedium, easing = MotionEasing)) +
+                        slideInVertically(tween(MotionMedium, easing = MotionEasing)) { it / 8 } togetherWith
+                        fadeOut(tween(MotionMedium / 2, easing = MotionEasing)))
+                        .using(SizeTransform { _, _ -> tween(MotionMedium, easing = MotionEasing) })
+                },
+                label = "radar-train",
+            ) { train ->
                 Column(
-                    Modifier.heightIn(max = 206.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (train == null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${trains.size} trains", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Box(Modifier.size(9.dp).background(androidx.compose.ui.graphics.Color(0xFFFFBA66), CircleShape))
-                            Text(if (stale) "Reported" else "Live", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("${trains.size} trains", fontWeight = FontWeight.Bold)
+                            RadarLegendItem(if (stale) "Reported" else "Live", Color(0xFFFFBA66))
                             if (!liveOnly) {
-                                Box(Modifier.size(9.dp).background(androidx.compose.ui.graphics.Color(0xFF91AECA), CircleShape))
-                                Text("Estimated", style = MaterialTheme.typography.labelMedium)
+                                RadarLegendItem("Estimated", Color(0xFF91AECA))
                             }
                         }
                         if (query.isNotEmpty() && trains.size in 1..6) {
@@ -249,7 +281,7 @@ internal fun TrainRadarScreen(
                         ).joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             listOfNotNull(train.station, train.next).joinToString(" → ") +
-                                "   ·   " + radarTime.format(train.observed ?: snapshot?.timestamp),
+                                "   ·   " + radarTime.format(train.observed ?: report.timestamp),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Button(onClick = { onTrack(train.number, train.originDate) }, modifier = Modifier.fillMaxWidth()) {
@@ -259,5 +291,13 @@ internal fun TrainRadarScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RadarLegendItem(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(9.dp).background(color, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }

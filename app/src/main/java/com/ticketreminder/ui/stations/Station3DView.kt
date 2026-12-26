@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOff
@@ -24,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,12 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.data.StationSummary
 import com.ticketreminder.ui.maps.MAP_STYLE_DARK
 import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.pointFeature
 import com.ticketreminder.ui.maps.upsertGeoJson
+import com.ticketreminder.ui.theme.GlassSurface
+import com.ticketreminder.ui.theme.glassTopBarColors
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -66,46 +70,51 @@ fun Station3DView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    Box(modifier.fillMaxSize()) {
         if (station.hasCoordinates) {
             StationTiltedMap(
                 station = station,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            MissingCoordinatesBackdrop(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 64.dp, bottom = 220.dp),
-            )
         }
 
-        TopAppBar(
-            title = {
-                Text(
-                    text = station.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+        Column(Modifier.fillMaxSize()) {
+            GlassSurface(
+                strong = true,
+                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+            ) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = station.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    colors = glassTopBarColors(),
                 )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-            ),
-        )
+            }
 
-        StationInfoSheet(
-            station = station,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+            if (station.hasCoordinates) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MissingCoordinatesBackdrop(Modifier.padding(vertical = 16.dp))
+                }
+            }
+
+            StationInfoSheet(station = station)
+        }
     }
 }
 
@@ -250,7 +259,8 @@ private fun StationInfoSheet(
     station: StationSummary,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    GlassSurface(
+        strong = true,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -258,7 +268,7 @@ private fun StationInfoSheet(
         shadowElevation = 8.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(

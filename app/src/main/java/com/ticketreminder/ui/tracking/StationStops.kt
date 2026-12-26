@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.ticketreminder.tracking.*
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
+import com.ticketreminder.ui.theme.glassPane
 
 // Keep original indices as keys even when a route visits the same station twice.
 internal fun List<TrackingStation>.visibleStations(expanded: Boolean) =
@@ -43,8 +44,14 @@ internal fun StationStopsHeader(stations: List<TrackingStation>, expanded: Boole
     val rotation by animateFloatAsState(
         if (expanded) 180f else 0f, tween(MotionMedium, easing = MotionEasing), label = "station-list",
     )
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).animateContentSize()) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().glassPane(20.dp)
+            .animateContentSize(tween(MotionMedium, easing = MotionEasing)).padding(14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
             Text("Route stops", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 if (expanded) "$stops stops · ${stations.size - stops} pass-through"
