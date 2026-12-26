@@ -55,11 +55,17 @@ For an installation from the test branch through 1.2.7, install the signed 1.2.8
 
 Open **Settings → App Updates → Include test releases** to choose whether to see previews. The signed test APK uses `.\gradlew.bat assembleRelease -PtestUpdates=true`. Standard builds default to stable updates. The updater checks published GitHub releases on launch and on demand, comparing numeric versions such as `v1.3.0` and `test-1.2.9`. **Later** skips launch prompts for that version. **Check for updates** can still open it. The app checks the GitHub digest when provided, application ID, version code and signer before requesting installation. Android asks for confirmation.
 
+On 1.2.8, leave **Include test releases** on and tap **Check for updates** to try the upgrade. From 1.2.9, **Updates** at the top of Settings jumps to these controls.
+
+### Appearance
+
+Choose **System**, **Light** or **Dark** under **Settings → Appearance**. **Liquid glass** adds translucent panels and soft highlights across setup, routes, bookings, reminders, tracking, maps and dialogs. Turn it off for solid surfaces. Maps use denser panels to keep controls readable over the tiles.
+
 ## Set booking reminders
 
 On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
 
-Open **Reminders** to see every upcoming pending or scheduled alert across your trips. The dots mark the alert date in IST. The train’s journey date appears separately on each row. Tap a day to filter, **Show all** to restore the full list, or a reminder to open the trip. The **+** button starts a new reminder. The calendar and navigation bar follow the current light or dark theme. **Settings → Appearance → Liquid glass** switches the translucent styling on or off.
+Open **Reminders** to see every upcoming pending or scheduled alert across your trips. The dots mark the alert date in IST. The train’s journey date appears separately on each row. Tap a day to filter, **Show all** to restore the full list, or a reminder to open the trip. The **+** button starts a new reminder.
 
 Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
 

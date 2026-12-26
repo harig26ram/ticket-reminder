@@ -16,11 +16,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import com.ticketreminder.ui.theme.GlassCard
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +42,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,18 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.update.UpdateCoordinator
-import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.LocalGlassEnabled
-import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.StaggerDelay
 
 /**
  * SettingsScreen — app settings with:
@@ -92,18 +96,29 @@ fun SettingsScreen(
 
     val updates by updateCoordinator.state.collectAsStateWithLifecycle()
 
-    // Refresh permission state when screen becomes visible
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LifecycleResumeEffect(Unit) {
         exactAlarmGranted.value = permissionGate.canScheduleExact(context)
+        onPauseOrDispose {}
     }
-
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
     ) {
         item {
-            Card(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                Text("Settings", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = { scope.launch { list.animateScrollToItem(5) } }) {
+                    Text("Updates")
+                }
+            }
+        }
+        item {
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -127,32 +142,24 @@ fun SettingsScreen(
                         Text("Liquid glass", modifier = Modifier.weight(1f))
                         Switch(checked = glass, onCheckedChange = null)
                     }
-                    listOf("SYSTEM" to "System default", "LIGHT" to "Light", "DARK" to "Dark").forEach { (value, label) ->
-                        androidx.compose.foundation.layout.Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            RadioButton(
+                    val modes = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        modes.forEachIndexed { index, (value, label) ->
+                            SegmentedButton(
                                 selected = themeMode == value,
                                 onClick = { onThemeModeChange(value) },
-                                colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                    selectedColor = MaterialTheme.colorScheme.primary,
-                                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                                icon = {},
+                            ) { Text(label) }
                         }
                     }
                 }
             }
         }
 
-        item { Divider() }
-
         // Chart Rule Version Section
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -219,11 +226,9 @@ fun SettingsScreen(
             }
         }
 
-        item { Divider() }
-
         // Exact Alarm Permission Section
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -252,7 +257,7 @@ fun SettingsScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
+                                imageVector = Icons.Outlined.Warning,
                                 contentDescription = "Not granted",
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(24.dp),
@@ -288,11 +293,9 @@ fun SettingsScreen(
             }
         }
 
-        item { Divider() }
-
         // Notification Channel Settings Section
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -348,11 +351,9 @@ fun SettingsScreen(
             }
         }
 
-        item { Divider() }
-
         // App Updates Section
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -412,11 +413,9 @@ fun SettingsScreen(
             }
         }
 
-        item { Divider() }
-
         // About Section
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -443,7 +442,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(24.dp),
                         )
                     }
-                    Divider()
+                    HorizontalDivider()
                     Text(
                         text = "Booking Reminder v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         style = MaterialTheme.typography.bodyMedium,

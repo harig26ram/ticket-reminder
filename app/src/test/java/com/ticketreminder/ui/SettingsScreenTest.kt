@@ -94,6 +94,20 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun updatesShortcutReachesManualCheckAndKeepsTheSelectedTheme() {
+        val mode = androidx.compose.runtime.mutableStateOf("SYSTEM")
+        composeRule.setContent {
+            SettingsScreen(onBack = {}, permissionGate = grantedPermissionGate, prefs = testPrefs,
+                updateCoordinator = testUpdateCoordinator, themeMode = mode.value, onThemeModeChange = { mode.value = it })
+        }
+        composeRule.onNodeWithText("Dark").performClick()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals("DARK", mode.value) }
+        composeRule.onNodeWithText("Updates").performClick()
+        composeRule.onNodeWithText("Check for updates").assertIsDisplayed()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals("DARK", mode.value) }
+    }
+
+    @Test
     fun settingsScreen_rendersChartRuleRow() {
         composeRule.setContent {
             androidx.compose.material3.MaterialTheme {
@@ -133,6 +147,7 @@ class SettingsScreenTest {
         // Verify exact alarm section renders with granted state
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Exact Alarms Permission"))
         composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Permission is granted. No action needed."))
         composeRule.onNodeWithText("Granted — reminders will fire at the exact scheduled time").assertIsDisplayed()
         composeRule.onNodeWithText("Permission is granted. No action needed.").assertIsDisplayed()
     }
@@ -158,6 +173,7 @@ class SettingsScreenTest {
         // Verify exact alarm section renders with not granted state
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Exact Alarms Permission"))
         composeRule.onNodeWithText("Exact Alarms Permission").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Open Settings"))
         composeRule.onNodeWithText(
             "Not granted — reminders may be delayed by the system. Tap to open settings and grant permission.",
         ).assertIsDisplayed()
