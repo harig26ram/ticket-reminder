@@ -176,6 +176,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "Chart Preparation Rule",
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -198,13 +199,13 @@ fun SettingsScreen(
                             androidx.compose.foundation.layout.Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .fillMaxSize()
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = version.displayName,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
