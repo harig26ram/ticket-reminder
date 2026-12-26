@@ -329,7 +329,7 @@ fun StationExplorerScreen(
                             StationSectionHeader(
                                 title = "Without coordinates",
                                 count = withoutCoords.size,
-                                subtitle = "Still tracked; 3D preview unavailable",
+                                subtitle = "Station details available",
                             )
                         }
                         items(withoutCoords, key = { "no-${it.code}" }) { station ->
@@ -472,7 +472,7 @@ private fun StationCard(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Text(
-                        text = "3D",
+                        text = "Map",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,

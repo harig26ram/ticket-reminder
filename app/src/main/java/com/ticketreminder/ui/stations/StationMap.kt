@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.pointFeature
 import com.ticketreminder.ui.maps.upsertGeoJson
 import com.ticketreminder.ui.theme.GlassSurface
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -55,7 +57,9 @@ fun StationMap(
     modifier: Modifier = Modifier,
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
+    var savedCamera by rememberSaveable { mutableStateOf<CameraPosition?>(null) }
+    val dark = stationMapUsesDarkStyle()
+    val style = rememberStationMapStyle(map, dark)
     val withCoords = remember(stations) { stations.filter { it.hasCoordinates } }
 
     val activeMap = map
@@ -76,13 +80,15 @@ fun StationMap(
         }
         // Create the GeoJSON source before adding layers that reference it.
         activeStyle.upsertGeoJson(SRC_STATION_DOTS, features)
-        ensureStationLayers(activeStyle)
+        ensureStationLayers(activeStyle, dark)
     }
 
-    // Frame the subcontinent once the style is ready.
-    LaunchedEffect(activeMap, activeStyle) {
-        if (activeMap != null && activeStyle != null) {
-            fitIndia(activeMap)
+    // A new basemap style does not reset the user's camera.
+    LaunchedEffect(activeMap) {
+        if (activeMap != null) {
+            val camera = savedCamera
+            if (camera == null) fitIndia(activeMap)
+            else activeMap.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
         }
     }
 
@@ -107,6 +113,14 @@ fun StationMap(
         onDispose { activeMap?.removeOnMapClickListener(tapListener) }
     }
 
+    androidx.compose.runtime.DisposableEffect(activeMap) {
+        val listener = MapLibreMap.OnCameraIdleListener {
+            if (activeMap != null) savedCamera = activeMap.cameraPosition
+        }
+        activeMap?.addOnCameraIdleListener(listener)
+        onDispose { activeMap?.removeOnCameraIdleListener(listener) }
+    }
+
     Box(modifier = modifier) {
         MapLibreMapView(
             modifier = Modifier.fillMaxSize(),
@@ -114,14 +128,9 @@ fun StationMap(
                 mapView.getMapAsync { mapInstance ->
                     mapInstance.uiSettings.isCompassEnabled = true
                     mapInstance.uiSettings.isRotateGesturesEnabled = true
-                    mapInstance.uiSettings.isTiltGesturesEnabled = true
+                    mapInstance.uiSettings.isTiltGesturesEnabled = false
                     mapInstance.uiSettings.isZoomGesturesEnabled = true
                     map = mapInstance
-                    mapInstance.setStyle(
-                        Style.Builder().fromUri(com.ticketreminder.ui.maps.MAP_STYLE_DARK),
-                    ) { loaded ->
-                        style = loaded
-                    }
                 }
             },
         )
@@ -156,7 +165,7 @@ fun StationMap(
     }
 }
 
-private fun ensureStationLayers(style: Style) {
+private fun ensureStationLayers(style: Style, dark: Boolean) {
     if (style.getLayer(LAYER_STATION_DOTS) == null) {
         style.addLayer(
             CircleLayer(LAYER_STATION_DOTS, SRC_STATION_DOTS).withProperties(
@@ -191,8 +200,8 @@ private fun ensureStationLayers(style: Style) {
                     PropertyFactory.textField(Expression.get("code")),
                     PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                     PropertyFactory.textSize(10f),
-                    PropertyFactory.textColor("#E2E8F0"),
-                    PropertyFactory.textHaloColor("#0F172A"),
+                    PropertyFactory.textColor(if (dark) "#E2E8F0" else "#152339"),
+                    PropertyFactory.textHaloColor(if (dark) "#0F172A" else "#FFFFFF"),
                     PropertyFactory.textHaloWidth(1.4f),
                     PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
                     PropertyFactory.textAllowOverlap(true),

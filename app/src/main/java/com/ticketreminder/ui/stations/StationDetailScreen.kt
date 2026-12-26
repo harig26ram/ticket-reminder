@@ -1,5 +1,10 @@
 ﻿package com.ticketreminder.ui.stations
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,20 +35,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.data.StationSummary
-import com.ticketreminder.ui.maps.MAP_STYLE_DARK
 import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.pointFeature
 import com.ticketreminder.ui.maps.upsertGeoJson
@@ -59,20 +69,21 @@ import org.maplibre.android.style.layers.SymbolLayer
 private const val SRC_STATION_PREVIEW = "station-preview"
 
 /**
- * Station3DView — tilted 3D map preview centered on the station's real
- * coordinates. Stations without coordinates get a clear, friendly fallback
- * instead of a generic India-centered map.
+ * Station details with a map centered on the bundled station coordinates.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Station3DView(
+fun StationDetailScreen(
     station: StationSummary,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var fullscreen by rememberSaveable(station.code) { mutableStateOf(false) }
+    BackHandler(fullscreen) { fullscreen = false }
     Box(modifier.fillMaxSize()) {
         if (station.hasCoordinates) {
-            StationTiltedMap(
+            StationDetailMap(
                 station = station,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -98,6 +109,30 @@ fun Station3DView(
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     },
+                    actions = {
+                        if (station.hasCoordinates) {
+                            IconButton(onClick = {
+                                val destination = "${station.lat},${station.lng}"
+                                val uri = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+                                    .appendQueryParameter("api", "1")
+                                    .appendQueryParameter("destination", destination)
+                                    .build()
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No app can open directions.", Toast.LENGTH_SHORT).show()
+                                }
+                            }) {
+                                Icon(Icons.Filled.Directions, contentDescription = "Directions to ${station.name}")
+                            }
+                            IconButton(onClick = { fullscreen = !fullscreen }) {
+                                Icon(
+                                    if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                                    contentDescription = if (fullscreen) "Exit full-screen map" else "Full-screen map",
+                                )
+                            }
+                        }
+                    },
                     colors = glassTopBarColors(),
                 )
             }
@@ -113,40 +148,47 @@ fun Station3DView(
                 }
             }
 
-            StationInfoSheet(station = station)
+            if (!fullscreen) StationInfoSheet(station = station)
         }
     }
 }
 
 @Composable
-private fun StationTiltedMap(
+private fun StationDetailMap(
     station: StationSummary,
     modifier: Modifier = Modifier,
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
+    var savedCamera by rememberSaveable(station.code) { mutableStateOf<CameraPosition?>(null) }
+    val dark = stationMapUsesDarkStyle()
+    val style = rememberStationMapStyle(map, dark)
 
-    MapLibreMapView(
-        modifier = modifier,
-        onMapReady = { mapView ->
-            mapView.getMapAsync { mapInstance ->
-                mapInstance.uiSettings.isCompassEnabled = true
-                mapInstance.uiSettings.isScrollGesturesEnabled = true
-                mapInstance.uiSettings.isZoomGesturesEnabled = true
-                mapInstance.uiSettings.isRotateGesturesEnabled = true
-                mapInstance.uiSettings.isTiltGesturesEnabled = true
-                map = mapInstance
-                mapInstance.setStyle(Style.Builder().fromUri(MAP_STYLE_DARK)) { loaded ->
-                    style = loaded
+    Box(modifier) {
+        MapLibreMapView(
+            modifier = Modifier.fillMaxSize(),
+            onMapReady = { mapView ->
+                mapView.getMapAsync { mapInstance ->
+                    mapInstance.uiSettings.isCompassEnabled = true
+                    mapInstance.uiSettings.isScrollGesturesEnabled = true
+                    mapInstance.uiSettings.isZoomGesturesEnabled = true
+                    mapInstance.uiSettings.isRotateGesturesEnabled = true
+                    mapInstance.uiSettings.isTiltGesturesEnabled = false
+                    map = mapInstance
                 }
-            }
-        },
-    )
+            },
+        )
+        StationMapControls(
+            map = map,
+            style = style,
+            station = station,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+        )
+    }
 
     val activeMap = map
     val activeStyle = style
-    LaunchedEffect(activeMap, activeStyle, station.code) {
-        if (activeMap == null || activeStyle == null) return@LaunchedEffect
+    LaunchedEffect(activeStyle, station) {
+        if (activeStyle == null) return@LaunchedEffect
         // Create the GeoJSON source before adding layers that reference it.
         activeStyle.upsertGeoJson(
             SRC_STATION_PREVIEW,
@@ -158,27 +200,32 @@ private fun StationTiltedMap(
                 ),
             ),
         )
-        ensurePreviewLayers(activeStyle)
-        activeMap.animateCamera(
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder()
-                    .target(LatLng(station.lat, station.lng))
-                    .zoom(14.5)
-                    .tilt(55.0)
-                    .bearing(-20.0)
-                    .build(),
-            ),
-            900,
-        )
+        ensurePreviewLayers(activeStyle, dark)
+    }
+    LaunchedEffect(activeMap, station.code, station.lat, station.lng) {
+        val camera = savedCamera ?: CameraPosition.Builder()
+            .target(LatLng(station.lat, station.lng))
+            .zoom(14.5)
+            .tilt(0.0)
+            .bearing(0.0)
+            .build()
+        activeMap?.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
+    }
+    DisposableEffect(activeMap, station.code) {
+        val listener = MapLibreMap.OnCameraIdleListener {
+            if (activeMap != null) savedCamera = activeMap.cameraPosition
+        }
+        activeMap?.addOnCameraIdleListener(listener)
+        onDispose { activeMap?.removeOnCameraIdleListener(listener) }
     }
 }
 
-private fun ensurePreviewLayers(style: Style) {
+private fun ensurePreviewLayers(style: Style, dark: Boolean) {
     if (style.getLayer("station-preview-halo") == null) {
         style.addLayer(
             CircleLayer("station-preview-halo", SRC_STATION_PREVIEW).withProperties(
                 PropertyFactory.circleRadius(26f),
-                PropertyFactory.circleColor("#38BDF8"),
+                PropertyFactory.circleColor("#F59E0B"),
                 PropertyFactory.circleOpacity(0.22f),
             ),
         )
@@ -189,7 +236,7 @@ private fun ensurePreviewLayers(style: Style) {
                 PropertyFactory.circleRadius(8f),
                 PropertyFactory.circleColor("#F8FAFC"),
                 PropertyFactory.circleStrokeWidth(3f),
-                PropertyFactory.circleStrokeColor("#38BDF8"),
+                PropertyFactory.circleStrokeColor("#B65B12"),
             ),
         )
     }
@@ -199,8 +246,8 @@ private fun ensurePreviewLayers(style: Style) {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                 PropertyFactory.textSize(12f),
-                PropertyFactory.textColor("#F8FAFC"),
-                PropertyFactory.textHaloColor("#0F172A"),
+                PropertyFactory.textColor(if (dark) "#F8FAFC" else "#152339"),
+                PropertyFactory.textHaloColor(if (dark) "#0F172A" else "#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.8f),
                 PropertyFactory.textOffset(arrayOf(0f, 1.9f)),
                 PropertyFactory.textAllowOverlap(true),
@@ -239,7 +286,7 @@ private fun MissingCoordinatesBackdrop(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "3D preview unavailable",
+            text = "Station map unavailable",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -317,7 +364,7 @@ private fun StationInfoSheet(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "%.4f° N, %.4f° E • drag to orbit, pinch to zoom"
+                    text = "%.4f° N, %.4f° E"
                             .format(station.lat, station.lng),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -74,7 +74,7 @@ import com.ticketreminder.tracking.RailRadarTrackingSource
 import com.ticketreminder.ui.routes.RoutesScreen
 import com.ticketreminder.ui.routes.HomeMapScreen
 import com.ticketreminder.ui.stations.StationExplorerScreen
-import com.ticketreminder.ui.stations.Station3DView
+import com.ticketreminder.ui.stations.StationDetailScreen
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
@@ -328,7 +328,7 @@ internal fun AppNavHost(
                 )
             }
 
-            // station3d/{code} - 3D station view
+            // Station details. Retain the route for restored navigation state.
             composable("station3d/{code}") { backStackEntry ->
                 val code = backStackEntry.arguments?.getString("code").orEmpty()
                 var station by remember { mutableStateOf<com.ticketreminder.data.StationSummary?>(null) }
@@ -343,7 +343,7 @@ internal fun AppNavHost(
                         androidx.compose.material3.CircularProgressIndicator()
                     }
                 } else {
-                    Station3DView(
+                    StationDetailScreen(
                         station = s,
                         onBack = { navController.popBackStack() },
                     )
