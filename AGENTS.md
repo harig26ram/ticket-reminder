@@ -64,6 +64,7 @@ Stack: Compose BOM 2026.06.01, Navigation Compose, Room (KSP), WorkManager, Glan
 
 ## Working principles
 
+- **Model selection.** Use GPT-6.3 Astra for orchestration and integration review when available. If it is unavailable, use the highest-capability model available for orchestration. Delegate focused implementation and verification to a lighter model such as GPT-6.2 Sol when it fits the task. If the session model is fixed, use the available model controls or put the orchestration review with an Astra subagent.
 - **Think before coding.** State assumptions; if multiple interpretations exist, present them instead of picking silently.
 - **Surgical changes.** Touch only what the task requires. Match existing style. Every changed line should trace to the request.
 - **Simplicity first.** No speculative abstractions, no features beyond what was asked.
