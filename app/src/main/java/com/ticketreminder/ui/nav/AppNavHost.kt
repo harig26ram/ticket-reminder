@@ -1,5 +1,6 @@
 ﻿package com.ticketreminder.ui.nav
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -88,6 +89,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+internal const val LIVE_TRACKING_TRAIN_ROUTE =
+    "liveTrackingTrain?trainNumber={trainNumber}&journeyDate={journeyDate}&trainName={trainName}"
+
+internal fun liveTrackingTrainRoute(
+    trainNumber: String,
+    journeyDate: String,
+    trainName: String = "Train $trainNumber",
+): String = Uri.Builder()
+    .path("liveTrackingTrain")
+    .appendQueryParameter("trainNumber", trainNumber)
+    .appendQueryParameter("journeyDate", journeyDate)
+    .appendQueryParameter("trainName", trainName)
+    .build()
+    .toString()
 
 /**
  * Screen transitions — defined once, driven by the Motion.kt tokens.
@@ -229,7 +245,7 @@ internal fun AppNavHost(
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
                     onTrackRoute = { route ->
-                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${clock.trackingDay()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                        navController.navigate(liveTrackingTrainRoute(route.trainNumber, clock.trackingDay().toString(), route.name))
                     },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
@@ -256,7 +272,7 @@ internal fun AppNavHost(
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
                     onTrackRoute = { route ->
-                        navController.navigate("liveTrackingTrain?trainNumber=${route.trainNumber}&journeyDate=${clock.trackingDay()}&trainName=${java.net.URLEncoder.encode(route.name, "UTF-8")}")
+                        navController.navigate(liveTrackingTrainRoute(route.trainNumber, clock.trackingDay().toString(), route.name))
                     },
                     onDeleteRoute = { routeId ->
                         scope.launch(Dispatchers.IO) {
@@ -364,7 +380,7 @@ internal fun AppNavHost(
                     onTrackTrain = { trainNumber, journeyDate ->
                         val updated = (listOf(trainNumber) + recentTrains.filterNot { it == trainNumber }).take(6)
                         prefs.edit().putString("recent_tracked_trains", updated.joinToString(",")).apply()
-                        navController.navigate("liveTrackingTrain?trainNumber=$trainNumber&journeyDate=$journeyDate&trainName=Train%20$trainNumber")
+                        navController.navigate(liveTrackingTrainRoute(trainNumber, journeyDate))
                     },
                     onAddTrip = {
                         navController.navigate(if (routes.isEmpty()) "routeEditor?routeId=0" else "newTrip?routeId=0")
@@ -382,7 +398,7 @@ internal fun AppNavHost(
                     catalog = catalogDao,
                     onBack = { navController.popBackStack() },
                     onTrack = { number, date ->
-                        navController.navigate("liveTrackingTrain?trainNumber=$number&journeyDate=$date")
+                        navController.navigate(liveTrackingTrainRoute(number, date.toString()))
                     },
                 )
             }
@@ -490,7 +506,7 @@ internal fun AppNavHost(
 
             // liveTrackingTrain — direct tracking by train number/date (no trip required)
             composable(
-                route = "liveTrackingTrain?trainNumber={trainNumber}&journeyDate={journeyDate}&trainName={trainName}",
+                route = LIVE_TRACKING_TRAIN_ROUTE,
                 arguments = listOf(
                     androidx.navigation.navArgument("trainNumber") { type = NavType.StringType; defaultValue = "" },
                     androidx.navigation.navArgument("journeyDate") { type = NavType.StringType; defaultValue = "" },
