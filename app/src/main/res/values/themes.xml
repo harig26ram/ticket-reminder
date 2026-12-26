@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Framework theme: Compose draws the entire UI. Dynamic Material
-         theming is wired up in Task 6. -->
-    <style name="Theme.TicketReminder" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.TicketReminder" parent="Theme.TicketReminder.Light" />
+    <style name="Theme.TicketReminder.Light" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.TicketReminder.Dark" parent="android:Theme.Material.NoActionBar" />
 </resources>

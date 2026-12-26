@@ -158,6 +158,13 @@ enum class ThemeMode(val id: String, val displayName: String) {
     DARK("DARK", "Dark"),
 }
 
+@Composable
+internal fun ThemeMode.isDarkTheme(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
 // Get color scheme for theme option
 @Composable
 fun getThemeScheme(themeOption: ThemeOption, darkTheme: Boolean): androidx.compose.material3.ColorScheme {
@@ -196,11 +203,7 @@ fun AppTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit
 ) {
-    val darkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    val darkTheme = themeMode.isDarkTheme()
     val base = getThemeScheme(themeOption, darkTheme)
     // The secondary text also needs contrast where a pane crosses a bright area.
     val colorScheme = if (LocalGlassEnabled.current && themeOption == ThemeOption.MIDNIGHT) {
