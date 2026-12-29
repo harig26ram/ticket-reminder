@@ -196,7 +196,9 @@ class SettingsScreenTest {
         // Verify notification settings row
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Notification Settings"))
         composeRule.onNodeWithText("Notification Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("Manage notification channels for booking alerts").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Tatkal alert tone"))
+        composeRule.onNodeWithText("Booking alert tone").assertIsDisplayed()
+        composeRule.onNodeWithText("Tatkal alert tone").assertIsDisplayed()
     }
 
     @Test
