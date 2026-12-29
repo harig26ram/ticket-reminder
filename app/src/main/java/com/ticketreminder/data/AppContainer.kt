@@ -107,20 +107,25 @@ class AppContainer(context: Context) {
         apiKey = railRadarApiKey,
     )
 
-    /** Live tracking source: RailRadar first, on failure fall back to NTES. */
+    /** Release builds have no RailRadar key, so start live tracking with Loko. */
     val trackingSource: com.ticketreminder.tracking.LiveTrackingSource =
         com.ticketreminder.tracking.CompositeTrackingSource(
-            listOf(
-                com.ticketreminder.tracking.RailRadarTrackingSource(
-                    client = httpClient,
-                    json = json,
-                    apiKey = railRadarApiKey,
-                    stationLookup = { code ->
-                        database.catalogDao().stationByCode(code)
-                            ?.takeIf { it.hasCoordinates }
-                            ?.let { it.lat to it.lng }
-                    },
-                ),
+            listOfNotNull(
+                railRadarApiKey.takeIf { it.isNotBlank() && it != "TEST_KEY_REPLACE_ME" }?.let { key ->
+                    com.ticketreminder.tracking.RailRadarTrackingSource(
+                        client = httpClient,
+                        json = json,
+                        apiKey = key,
+                        stationLookup = { code ->
+                            database.catalogDao().stationByCode(code)
+                                ?.takeIf { it.hasCoordinates }
+                                ?.let { it.lat to it.lng }
+                        },
+                    )
+                },
+                com.ticketreminder.tracking.LokoTrackingSource(httpClient, json) { code ->
+                    database.catalogDao().stationByCode(code)
+                },
                 com.ticketreminder.tracking.NtesTrackingSource(httpClient),
             )
         )
