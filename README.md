@@ -55,6 +55,8 @@ For an installation from the test branch through 1.2.7, install the signed 1.2.8
 
 Open **Settings → App Updates → Include test releases** to choose whether to see previews. The signed test APK uses `.\gradlew.bat assembleRelease -PtestUpdates=true`. Standard builds default to stable updates. The updater checks published GitHub releases on launch and on demand, comparing numeric versions such as `v1.3.0` and `test-1.2.9`. **Later** skips launch prompts for that version. **Check for updates** can still open it. The app checks the GitHub digest when provided, application ID, version code and signer before requesting installation. Android asks for confirmation.
 
+**Check for updates** refreshes the release list on demand. If Android asks you to allow installs from Ticket Reminder, enable the permission and return to tap **Update**. You can reopen the installer for the same update while its verified APK is still cached in the current app session.
+
 On 1.2.8, leave **Include test releases** on and tap **Check for updates** to try the upgrade. From 1.2.9, **Updates** at the top of Settings jumps to these controls.
 
 ### Appearance
@@ -65,7 +67,9 @@ Choose **System**, **Light** or **Dark** under **Settings → Appearance**. **Li
 
 On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
 
-Open **Reminders** to see every upcoming pending or scheduled alert across your trips. The dots mark the alert date in IST. The train’s journey date appears separately on each row. Tap a day to filter, **Show all** to restore the full list, or a reminder to open the trip. The **+** button starts a new reminder.
+Open **Reminders** to see upcoming alerts grouped by journey date. Green circles mark journey dates, and dots mark when alerts fire in IST. Tap a day to show journeys departing or with alerts firing that day. Expand a card to see its alerts and tap an alert to open the trip. **Show all** restores the full list, and **+** starts a new reminder.
+
+Tap the bell in **Reminders**, or open **Settings → Notification Settings**, to choose a booking or Tatkal alert tone in Android’s sound settings. If Android hides the Sound option, enable that notification category and choose **Alerting**.
 
 Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
 
