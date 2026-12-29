@@ -1,8 +1,5 @@
 package com.ticketreminder.ui.detail
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -66,10 +63,11 @@ import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.toDraft
 import com.ticketreminder.ui.newtrip.ReminderPermissions
 import com.ticketreminder.ui.booking.BookingStatusField
-import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.booking.openBookingLink
+import com.ticketreminder.ui.booking.openPnrEnquiry
+import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassTopBarColors
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -225,10 +223,9 @@ fun TripDetailScreen(
             },
             actions = {
                 TextButton(onClick = {
-                    openIrctc(context, "https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en")
+                    openPnrEnquiry(context)
                 }) { Text("Check PNR") }
             },
-            colors = glassTopBarColors(),
         )
 
         // Timeline
@@ -246,7 +243,7 @@ fun TripDetailScreen(
                 mergedReminders.any { it.fireAt.isAfter(clock.now) }
             if (noAlerts) {
                 item {
-                    GlassCard(modifier = Modifier.fillMaxWidth().animateItem()) {
+                    Card(modifier = Modifier.fillMaxWidth().animateItem()) {
                         Text("No alarms set. To add reminders, choose this route and date under Routes.",
                             modifier = Modifier.padding(16.dp))
                     }
@@ -266,7 +263,7 @@ fun TripDetailScreen(
                     label = label,
                     explanation = explanation,
                     dateTimeFormatter = dateTimeFormatter,
-                    onOpenIrctc = { openIrctc(context, reminder.deepLink) },
+                    onOpenIrctc = { openBookingLink(context, reminder.deepLink) },
                     clock = clock,
                     modifier = Modifier.animateItem(),
                 )
@@ -322,7 +319,7 @@ fun TripDetailCard(
     val isSkipped = reminder.state == AlertState.SKIPPED
     val isDimmed = isFired || isSkipped
 
-    GlassCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         colors = if (isDimmed) {
             CardDefaults.cardColors(
@@ -504,7 +501,7 @@ fun StateBadge(state: AlertState, isSkipped: Boolean) {
 fun JourneySummaryCard(route: Route) {
     val badgeColor = travelClassBadgeColor(route.travelClass)
 
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -619,16 +616,5 @@ private fun formatCountdown(fireAt: ZonedDateTime, now: ZonedDateTime): String {
         if (days > 0) append("$days d ")
         if (hours > 0 || days > 0) append("${hours}h ")
         append("${minutes}m ${seconds}s")
-    }
-}
-
-private fun openIrctc(context: Context, deepLink: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    try {
-        context.startActivity(intent)
-    } catch (_: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(context, "Install a browser to open this link.", android.widget.Toast.LENGTH_LONG).show()
     }
 }

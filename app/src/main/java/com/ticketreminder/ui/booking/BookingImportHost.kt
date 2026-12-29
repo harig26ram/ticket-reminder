@@ -1,11 +1,11 @@
 package com.ticketreminder.ui.booking
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,8 +14,6 @@ import com.ticketreminder.core.IST
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.recordBooking
 import com.ticketreminder.ui.editor.RouteEditorScreen
-import com.ticketreminder.ui.theme.GlassAlertDialog
-import com.ticketreminder.ui.theme.glassBackdrop
 import kotlinx.coroutines.flow.combine
 
 @Composable
@@ -28,7 +26,7 @@ internal fun BookingImportHost(
     onSaved: (Long) -> Unit,
 ) {
     if (scanning) {
-        GlassAlertDialog(
+        AlertDialog(
             onDismissRequest = onClose,
             icon = { CircularProgressIndicator() },
             title = { Text("Reading ticket") },
@@ -38,7 +36,7 @@ internal fun BookingImportHost(
         return
     }
     if (details == null) {
-        GlassAlertDialog(
+        AlertDialog(
             onDismissRequest = onClose,
             title = { Text("Couldn’t read the booking") },
             text = { Text("Use one clear English ticket showing the train number and date. Choose a screenshot or an unlocked PDF up to 6 pages and 16 MB. You can also share plain text or add the booking manually.") },
@@ -72,19 +70,21 @@ internal fun BookingImportHost(
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
         ) {
             Surface(
-                modifier = Modifier.fillMaxSize().glassBackdrop().systemBarsPadding(),
-                color = Color.Transparent,
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             ) {
-                RouteEditorScreen(
-                    routeId = null, onSaved = { id -> id?.let(onSaved) },
-                    onBack = { newRoute = null }, clock = clock, scheduler = container.exactAlarmScheduler,
-                    appDao = dao, catalogSource = container.catalogSource, scheduleSource = container.scheduleSource,
-                    booking = draft,
-                    recordBooking = { route, date, status ->
-                        database.recordBooking(route, date, status, clock.now.toInstant())
-                    },
-                )
+                Box(Modifier.systemBarsPadding()) {
+                    RouteEditorScreen(
+                        routeId = null, onSaved = { id -> id?.let(onSaved) },
+                        onBack = { newRoute = null }, clock = clock, scheduler = container.exactAlarmScheduler,
+                        appDao = dao, catalogSource = container.catalogSource, scheduleSource = container.scheduleSource,
+                        booking = draft,
+                        recordBooking = { route, date, status ->
+                            database.recordBooking(route, date, status, clock.now.toInstant())
+                        },
+                    )
+                }
             }
         }
     }

@@ -25,9 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.data.StationSummary
 import com.ticketreminder.ui.maps.MapLibreMapView
+import com.ticketreminder.ui.maps.mapUsesDarkStyle
 import com.ticketreminder.ui.maps.pointFeature
+import com.ticketreminder.ui.maps.rememberMapStyle
 import com.ticketreminder.ui.maps.upsertGeoJson
-import com.ticketreminder.ui.theme.GlassSurface
+import androidx.compose.material3.Surface
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -58,8 +60,8 @@ fun StationMap(
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var savedCamera by rememberSaveable { mutableStateOf<CameraPosition?>(null) }
-    val dark = stationMapUsesDarkStyle()
-    val style = rememberStationMapStyle(map, dark)
+    val dark = mapUsesDarkStyle()
+    val style = rememberMapStyle(map, dark)
     val withCoords = remember(stations) { stations.filter { it.hasCoordinates } }
 
     val activeMap = map
@@ -136,8 +138,7 @@ fun StationMap(
         )
 
         // Legend pill over the map.
-        GlassSurface(
-            strong = true,
+        Surface(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(12.dp),

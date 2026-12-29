@@ -1,4 +1,4 @@
-﻿package com.ticketreminder.ui.tracking
+package com.ticketreminder.ui.tracking
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -10,12 +10,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -28,14 +30,25 @@ import com.ticketreminder.data.Route
 import com.ticketreminder.data.Trip
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.ui.booking.BookingStatusField
-import com.ticketreminder.ui.theme.GlassCard
+import com.ticketreminder.ui.booking.openPnrEnquiry
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassFieldColors
-import com.ticketreminder.ui.theme.glassPane
+import com.ticketreminder.ui.theme.surfacePanel
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+import java.util.Locale
 
 internal fun Clock.trackingDay(): LocalDate = now.withZoneSameInstant(IST).toLocalDate()
+
+private val dayFirstTrackingDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT)
+    .withResolverStyle(ResolverStyle.STRICT)
+
+internal fun parseTrainStartDate(value: String): LocalDate? {
+    val text = value.trim()
+    val format = if ('/' in text) dayFirstTrackingDate else DateTimeFormatter.ISO_LOCAL_DATE
+    return runCatching { LocalDate.parse(text, format) }.getOrNull()
+}
 
 /**
  * TrackingListScreen — Shows quick track input + active trips.
@@ -61,6 +74,7 @@ fun TrackingListScreen(
     onAddTrip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val focus = LocalFocusManager.current
     var trainNumber by rememberSaveable { mutableStateOf("") }
     var editedDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,10 +84,11 @@ fun TrackingListScreen(
 
     fun track() {
         trainError = trainNumber.length < 4
-        dateError = runCatching { LocalDate.parse(journeyDate) }.isFailure
-        if (!trainError && !dateError) {
+        val departureDate = parseTrainStartDate(journeyDate)
+        dateError = departureDate == null
+        if (!trainError && departureDate != null) {
             focus.clearFocus()
-            onTrackTrain(trainNumber, journeyDate)
+            onTrackTrain(trainNumber, departureDate.toString())
         }
     }
 
@@ -98,7 +113,7 @@ fun TrackingListScreen(
             )
         }
         item {
-            GlassCard(
+            Card(
                 onClick = onOpenRadar, modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(20.dp),
@@ -119,7 +134,7 @@ fun TrackingListScreen(
 
         // Quick track card
         item {
-            GlassCard(
+            Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -141,7 +156,6 @@ fun TrackingListScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        colors = glassFieldColors(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         isError = trainError,
                         supportingText = {
@@ -152,16 +166,17 @@ fun TrackingListScreen(
                     OutlinedTextField(
                         value = journeyDate,
                         onValueChange = { editedDate = it.trim(); dateError = false },
-                        label = { Text("Journey date (YYYY-MM-DD)") },
+                        label = { Text("Train start date") },
                         placeholder = { Text(today.toString()) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        colors = glassFieldColors(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { track() }),
                         isError = dateError,
-                        supportingText = if (dateError) ({ Text("Use date format YYYY-MM-DD") }) else null,
+                        supportingText = {
+                            Text(if (dateError) "Enter a date as DD/MM/YYYY or YYYY-MM-DD." else "Date the train left its first station (IST).")
+                        },
                     )
 
                     Button(
@@ -210,7 +225,7 @@ fun TrackingListScreen(
 
         item {
             Column(
-                modifier = Modifier.fillMaxWidth().glassPane(20.dp).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().surfacePanel(20.dp).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(onClick = onAddBooking, modifier = Modifier.fillMaxWidth()) {
@@ -223,6 +238,16 @@ fun TrackingListScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Import PDF or screenshot")
                 }
+                OutlinedButton(onClick = { openPnrEnquiry(context) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Check PNR")
+                }
+                Text(
+                    "Enter your PNR on the Indian Railways website.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text("You can also share a ticket or PNR status screenshot to Ticket Reminder. Review the details before saving.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +258,7 @@ fun TrackingListScreen(
         }
         if (activeTrips.isEmpty()) {
             item(key = "empty-$history") {
-                GlassCard(
+                Card(
                     modifier = Modifier.animateItem(),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -289,7 +314,7 @@ private fun TripTrackingCard(
     onTrack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    GlassCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

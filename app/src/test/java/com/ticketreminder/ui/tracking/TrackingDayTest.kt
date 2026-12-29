@@ -4,6 +4,7 @@ import com.ticketreminder.core.fixedClock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrackingDayTest {
@@ -12,5 +13,12 @@ class TrackingDayTest {
         val after = fixedClock("2026-12-23", "18:30", ZoneOffset.UTC)
         assertEquals(LocalDate.of(2026, 12, 23), before.trackingDay())
         assertEquals(LocalDate.of(2026, 12, 24), after.trackingDay())
+    }
+
+    @Test fun parsesBothStartDateFormatsWithoutChangingAnOvernightRunDate() {
+        val departure = LocalDate.of(2026, 12, 29)
+        assertEquals(departure, parseTrainStartDate("29/12/2026"))
+        assertEquals(departure, parseTrainStartDate("2026-12-29"))
+        assertNull(parseTrainStartDate("31/02/2026"))
     }
 }

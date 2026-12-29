@@ -1,4 +1,4 @@
-﻿package com.ticketreminder.ui.nav
+package com.ticketreminder.ui.nav
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +79,6 @@ import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.MotionShort
-import com.ticketreminder.ui.theme.glassBackdrop
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.ui.tracking.EnhancedLiveTrackingScreen
 import com.ticketreminder.ui.tracking.LiveTrackingScreen
@@ -162,7 +161,6 @@ internal fun AppNavHost(
     container: AppContainer,
     shares: BookingShareModel,
     scanner: TicketScanner,
-    onGlassChange: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -199,8 +197,8 @@ internal fun AppNavHost(
     val bottomNavRoutes = remember { bottomNavItems.map { it.route }.toSet() }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().glassBackdrop(),
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             if (currentRoute in bottomNavRoutes) {
@@ -238,8 +236,12 @@ internal fun AppNavHost(
                 popEnterTransition = tabEnter,
                 popExitTransition = tabExit,
             ) {
+                val trips by remember(appDao) { appDao.observeTrips() }.collectAsStateWithLifecycle(initialValue = emptyList())
                 HomeMapScreen(
                     routes = routes,
+                    trips = trips,
+                    today = clock.trackingDay(),
+                    onViewTrip = { navController.navigate("tripDetail/$it") },
                     catalogDao = catalogDao,
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
@@ -265,9 +267,12 @@ internal fun AppNavHost(
                 popEnterTransition = tabEnter,
                 popExitTransition = tabExit,
             ) {
-                // TODO: Phase 2 — HomeListScreen (enhanced RoutesScreen)
+                val trips by remember(appDao) { appDao.observeTrips() }.collectAsStateWithLifecycle(initialValue = emptyList())
                 RoutesScreen(
                     routes = routes,
+                    trips = trips,
+                    today = clock.trackingDay(),
+                    onViewTrip = { navController.navigate("tripDetail/$it") },
                     onAddRoute = { navController.navigate("routeEditor?routeId=0") },
                     onEditRoute = { routeId -> navController.navigate("routeEditor?routeId=$routeId") },
                     onNewTrip = { routeId -> navController.navigate("newTrip?routeId=$routeId") },
@@ -543,7 +548,6 @@ internal fun AppNavHost(
                     updateCoordinator = container.updateCoordinator,
                     themeMode = themeMode,
                     onThemeModeChange = { container.setThemeMode(it) },
-                    onGlassChange = onGlassChange,
                 )
             }
 

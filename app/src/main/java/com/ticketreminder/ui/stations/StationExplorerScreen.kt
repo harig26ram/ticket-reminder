@@ -57,12 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.data.StationSummary
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
+import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassFieldColors
-import com.ticketreminder.ui.theme.glassTopBarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,7 +144,6 @@ fun StationExplorerScreen(
     val loading = if (showMap) isMapLoading else isLoading
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            colors = glassTopBarColors(),
             title = { Text("Stations", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -180,7 +176,7 @@ fun StationExplorerScreen(
             },
         )
 
-        GlassSurface(
+        Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             shape = RoundedCornerShape(24.dp),
         ) {
@@ -242,7 +238,6 @@ fun StationExplorerScreen(
                                     }
                                 }
                             },
-                            colors = glassFieldColors(),
                             shape = RoundedCornerShape(18.dp),
                             singleLine = true,
                         )
@@ -417,7 +412,7 @@ private fun StationCard(
         if (hasCoords) "Coordinates available" else "No map data in catalog"
     }
 
-    GlassCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

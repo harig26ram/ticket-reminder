@@ -88,16 +88,15 @@ fun BottomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val glass = LocalGlassEnabled.current
     val shape = RoundedCornerShape(22.dp)
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().glassPane(28.dp).padding(4.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().surfacePanel(28.dp).padding(4.dp)) {
             val cell = maxWidth / bottomNavItems.size
             val index = bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
             val left by animateDpAsState(cell * index, tween(MotionMedium, easing = MotionEasing), label = "Tab position")
             Box(Modifier.matchParentSize()) {
                 Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(cell).fillMaxHeight().clip(shape)
-                    .background(colors.primaryContainer.copy(alpha = if (glass) .88f else 1f)))
+                    .background(colors.primaryContainer))
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {
                 bottomNavItems.forEach { item ->

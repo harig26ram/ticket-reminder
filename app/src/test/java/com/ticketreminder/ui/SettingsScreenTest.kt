@@ -73,24 +73,22 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun glassAndTestReleaseSwitchesAreIndependent() {
-        val glass = androidx.compose.runtime.mutableStateOf(true)
+    fun appearanceModesAndTestReleaseSwitchAreIndependent() {
+        val mode = androidx.compose.runtime.mutableStateOf("SYSTEM")
         testUpdateCoordinator.setIncludeTests(false)
         composeRule.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.ticketreminder.ui.theme.LocalGlassEnabled provides glass.value,
-            ) {
-                SettingsScreen(
-                    onBack = {}, permissionGate = grantedPermissionGate, prefs = testPrefs,
-                    updateCoordinator = testUpdateCoordinator, onGlassChange = { glass.value = it },
-                )
-            }
+            SettingsScreen(
+                onBack = {}, permissionGate = grantedPermissionGate, prefs = testPrefs,
+                updateCoordinator = testUpdateCoordinator,
+                themeMode = mode.value, onThemeModeChange = { mode.value = it },
+            )
         }
-        composeRule.onNodeWithText("Liquid glass").assertIsOn().performClick().assertIsOff()
+        composeRule.onNodeWithText("System").assertIsDisplayed()
+        composeRule.onNodeWithText("Light").performClick()
+        composeRule.onNodeWithText("Dark").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Include test releases"))
         composeRule.onNodeWithText("Include test releases").assertIsOff().performClick().assertIsOn()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Liquid glass"))
-        composeRule.onNodeWithText("Liquid glass").assertIsOff()
+        composeRule.runOnIdle { org.junit.Assert.assertEquals("LIGHT", mode.value) }
     }
 
     @Test

@@ -38,7 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
-import com.ticketreminder.ui.theme.GlassCard
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +50,7 @@ import com.ticketreminder.ui.tracking.trainModel
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.outlined.CheckCircle
-import com.ticketreminder.ui.theme.GlassAlertDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ticketreminder.scheduling.PermissionGate
-import com.ticketreminder.ui.theme.glassPane
+import com.ticketreminder.ui.theme.surfacePanel
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -131,7 +131,7 @@ private fun WelcomePage(onNext: () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.fillMaxWidth().glassPane(32.dp).padding(24.dp),
+            modifier = Modifier.fillMaxWidth().surfacePanel(32.dp).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -246,7 +246,7 @@ private fun ExactAlarmPermissionPage(
             }
 
             // Permission status card
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -308,7 +308,7 @@ private fun ExactAlarmPermissionPage(
 
             // POST_NOTIFICATIONS status (Android 13+)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                GlassCard(
+                Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -378,7 +378,7 @@ private fun ExactAlarmPermissionPage(
     }
     // Tatkal help dialog
     if (showTatkalHelp) {
-        GlassAlertDialog(
+        AlertDialog(
             onDismissRequest = { showTatkalHelp = false },
             title = { Text("Tatkal Booking") },
             text = {
@@ -440,7 +440,7 @@ private fun WidgetSetupPage(onGetStarted: () -> Unit) {
                 )
             }
 
-            GlassCard(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Widget preview", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("20602   BDNK → MAS", style = MaterialTheme.typography.titleMedium)

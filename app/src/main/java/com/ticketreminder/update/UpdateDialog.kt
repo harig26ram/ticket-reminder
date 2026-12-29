@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.ticketreminder.ui.theme.GlassAlertDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,7 +47,7 @@ fun UpdateDialog(
     val percent = ((state.downloadProgress ?: 0f).coerceIn(0f, 1f) * 100).roundToInt()
     val progress by animateFloatAsState(percent / 100f, tween(MotionShort, easing = MotionEasing),
         label = "Download progress")
-    GlassAlertDialog(
+    AlertDialog(
         onDismissRequest = { if (!state.isDownloading) onDismiss() },
         title = {
             Text(

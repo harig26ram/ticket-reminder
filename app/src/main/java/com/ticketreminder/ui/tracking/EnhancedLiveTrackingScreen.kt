@@ -1,4 +1,4 @@
-﻿package com.ticketreminder.ui.tracking
+package com.ticketreminder.ui.tracking
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -60,8 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -83,13 +83,10 @@ import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
-import com.ticketreminder.ui.theme.LocalGlassEnabled
+import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassPane
-import com.ticketreminder.ui.theme.glassTopBarColors
+import com.ticketreminder.ui.theme.surfacePanel
 import kotlinx.coroutines.delay
 
 internal val ColorScheme.trackingOnTime: Color
@@ -127,6 +124,7 @@ fun EnhancedLiveTrackingScreen(
     var trackingResult by remember(trackingSource, trainNumber, journeyDate) {
         mutableStateOf<TrackingResult>(TrackingResult.Loading)
     }
+    var showingLastReport by remember(trackingSource, trainNumber, journeyDate) { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var lastRefresh by remember { mutableStateOf(0L) }
     var autoRefresh by remember { mutableStateOf(true) }
@@ -217,7 +215,9 @@ fun EnhancedLiveTrackingScreen(
             while (pending || autoRefresh) {
                 refreshing = true
                 try {
-                    trackingResult = trackingSource.track(trainNumber, journeyDate)
+                    val fetched = trackingSource.track(trainNumber, journeyDate)
+                    showingLastReport = fetched !is TrackingResult.Success && trackingResult is TrackingResult.Success
+                    if (!showingLastReport) trackingResult = fetched
                     lastRefresh = System.currentTimeMillis()
                 } finally {
                     refreshing = false
@@ -230,7 +230,7 @@ fun EnhancedLiveTrackingScreen(
     }
 
     Scaffold(
-        containerColor = if (LocalGlassEnabled.current) Color.Transparent else MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -305,7 +305,6 @@ fun EnhancedLiveTrackingScreen(
                         }
                     }
                 },
-                colors = glassTopBarColors(),
             )
         },
         modifier = modifier,
@@ -319,7 +318,7 @@ fun EnhancedLiveTrackingScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp).glassPane(20.dp).padding(24.dp),
+                        modifier = Modifier.padding(24.dp).surfacePanel(20.dp).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         CircularProgressIndicator()
@@ -341,8 +340,8 @@ fun EnhancedLiveTrackingScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     ErrorState(
-                        title = "No Live Data",
-                        message = "No live position for this train/date yet. It may not have started, or is outside the live window.",
+                        title = "No data found",
+                        message = "Check the date the train left its first station. An overnight train may have started yesterday.",
                         onRetry = { refreshTick++ },
                     )
                 }
@@ -365,6 +364,7 @@ fun EnhancedLiveTrackingScreen(
 
             is TrackingResult.Success -> {
                 val position = result.stopSummary(expanded)
+                val isLoko = result.sourceName == "Loko"
                 val visibleStations = remember(result.stations, expanded) { result.stations.visibleStations(expanded) }
 
                 LazyColumn(
@@ -375,12 +375,24 @@ fun EnhancedLiveTrackingScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item(key = "status") {
-                        LiveStatusCard(position = position)
+                        LiveStatusCard(position = position, isLoko = isLoko)
+                    }
+                    if (showingLastReport) {
+                        item(key = "last-report") {
+                            Text(
+                                "Showing the last report. The latest check returned no data.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (isLoko) {
+                        item(key = "loko-attribution") { LokoAttribution() }
                     }
 
                     // Live map card
                     item(key = "map") {
-                        GlassCard(
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(300.dp),
@@ -398,6 +410,7 @@ fun EnhancedLiveTrackingScreen(
                                     stations = result.stations,
                                     currentPosition = position,
                                     trainName = canonicalName.ifBlank { trainName },
+                                    positionSource = result.sourceName,
                                     showAllStations = expanded,
                                     deviceLocation = deviceLocation,
                                     modifier = Modifier.fillMaxSize(),
@@ -454,16 +467,13 @@ fun EnhancedLiveTrackingScreen(
 
                     // Last updated
                     item(key = "updated") {
-                        val updatedText = if (position.lastUpdated.epochSecond > 0) {
-                            val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
-                                .withZone(java.time.ZoneId.of("Asia/Kolkata"))
-                                .format(position.lastUpdated)
-                            "Last updated: $t IST • Source: ${result.sourceName}"
+                        val timeText = if (isLoko && position.lastUpdated.epochSecond > 0) {
+                            "Position time: ${formatTrackingTime(position.lastUpdated)}"
                         } else {
-                            "Last updated: ${java.text.SimpleDateFormat("HH:mm:ss", androidx.compose.ui.platform.LocalLocale.current.platformLocale).format(java.util.Date(lastRefresh))} • Source: ${result.sourceName}"
+                            "Checked at: ${formatTrackingTime(java.time.Instant.ofEpochMilli(lastRefresh))}"
                         }
                         Text(
-                            text = updatedText,
+                            text = "$timeText • Source: ${result.sourceName}",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp),
@@ -481,9 +491,8 @@ fun EnhancedLiveTrackingScreen(
 /** Small "Live map" pill over the map card. */
 @Composable
 private fun MapBadge(modifier: Modifier = Modifier) {
-    GlassSurface(
+    Surface(
         modifier = modifier,
-        strong = true,
         shape = CircleShape,
         tonalElevation = 3.dp,
     ) {
@@ -511,9 +520,8 @@ private fun MapBadge(modifier: Modifier = Modifier) {
 /** Compact legend explaining station dot colors on the tracking map. */
 @Composable
 private fun MapLegend(modifier: Modifier = Modifier) {
-    GlassSurface(
+    Surface(
         modifier = modifier,
-        strong = true,
         shape = RoundedCornerShape(14.dp),
         tonalElevation = 3.dp,
     ) {
@@ -554,8 +562,9 @@ private fun LegendDot(label: String, color: Color) {
  * Live status card with pulsing indicator, delay, speed, current/next station.
  */
 @Composable
-private fun LiveStatusCard(position: LiveTrainPosition) {
+private fun LiveStatusCard(position: LiveTrainPosition, isLoko: Boolean) {
     val isOnTime = position.delayMinutes <= 0
+    val statusLabel = if (isLoko) "Reported" else "Live"
     val statusColor by animateColorAsState(
         targetValue = if (isOnTime) MaterialTheme.colorScheme.trackingOnTime else MaterialTheme.colorScheme.trackingLate,
         animationSpec = tween(MotionMedium, easing = MotionEasing),
@@ -569,7 +578,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
         pulse.animateTo(1f, tween(MotionMedium * 2, easing = MotionEasing))
     }
 
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -609,25 +618,26 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                 }
 
                 Text(
-                    text = if (isOnTime) "Live — On Time" else "Live — ${position.delayMinutes} min late",
+                    text = if (isOnTime) "$statusLabel — On Time" else "$statusLabel — ${position.delayMinutes} min late",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = statusColor,
                 )
 
-                // Speed badge
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = "${position.speedKmh} km/h",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                if (!isLoko) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = "${position.speedKmh} km/h",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
                 }
             }
 
@@ -716,7 +726,7 @@ private fun JourneyProgressCard(position: LiveTrainPosition) {
         label = "journey-progress",
     )
 
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -856,7 +866,7 @@ private fun StationTimelineRow(
         }
 
         // Station info
-        GlassCard(
+        Card(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
@@ -962,7 +972,7 @@ private fun ErrorState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(24.dp).glassPane(20.dp).verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier.padding(24.dp).surfacePanel(20.dp).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(

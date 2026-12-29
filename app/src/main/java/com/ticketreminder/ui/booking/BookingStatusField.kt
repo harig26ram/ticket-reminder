@@ -27,8 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.ticketreminder.core.BookingStatus
 import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.Trip
-import com.ticketreminder.ui.theme.GlassAlertDialog
-import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import kotlinx.coroutines.CancellationException
@@ -38,7 +36,7 @@ import kotlinx.coroutines.launch
 internal fun BookingStatusField(trip: Trip, dao: AppDao) {
     var editing by rememberSaveable(trip.id) { mutableStateOf(false) }
     val current = trip.bookingStatus
-    GlassSurface(
+    Surface(
         onClick = { editing = true },
         shape = MaterialTheme.shapes.medium,
         color = when (current) {
@@ -72,7 +70,7 @@ internal fun BookingStatusField(trip: Trip, dao: AppDao) {
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    GlassAlertDialog(
+    AlertDialog(
         onDismissRequest = { if (!saving) editing = false },
         title = { Text("Booking status") },
         text = {

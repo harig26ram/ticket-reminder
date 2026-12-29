@@ -32,8 +32,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ticketreminder.core.*
 import com.ticketreminder.scheduling.Notifications
 import com.ticketreminder.scheduling.PermissionGate
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import java.time.LocalDate
@@ -55,7 +53,7 @@ internal fun JourneyDateCard(
 ) {
     val context = LocalContext.current
     val initial = if (allowPast) date ?: today else date?.coerceAtLeast(today) ?: today
-    GlassCard(
+    Card(
         onClick = {
             DatePickerDialog(
                 context,
@@ -112,7 +110,7 @@ internal fun ReminderPreview(reminders: List<Reminder>, clock: Clock) {
         val booking = alerts.find { it.type == ReminderType.BOOKING } ?: return@AnimatedContent
         val opening = booking.fireAt.plusMinutes(5)
         val opened = !clock.now.isBefore(opening)
-        GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Column(
                 Modifier.animateContentSize(tween(MotionMedium, easing = MotionEasing)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -166,7 +164,7 @@ internal fun ReminderPermissions(reminders: List<Reminder>) {
         onPauseOrDispose {}
     }
     if (notificationsOff || exactOff) {
-        GlassSurface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer, strong = true) {
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 if (notificationsOff) {
                     Text("Notifications are off. Enable them to receive booking alerts.")

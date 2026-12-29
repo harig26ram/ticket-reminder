@@ -33,7 +33,7 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import com.ticketreminder.data.StationSummary
 import com.ticketreminder.ui.maps.pointFeature
 import com.ticketreminder.ui.maps.upsertGeoJson
-import com.ticketreminder.ui.theme.GlassSurface
+import androidx.compose.material3.Surface
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -112,7 +112,7 @@ internal fun StationMapControls(
         }
     }
 
-    GlassSurface(modifier = modifier, shape = RoundedCornerShape(20.dp), strong = true) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(20.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             IconButton(enabled = map != null, onClick = {
                 map?.animateCamera(CameraUpdateFactory.zoomBy(1.0))

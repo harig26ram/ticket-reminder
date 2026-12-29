@@ -127,7 +127,7 @@ tasks.withType<Test>().configureEach {
     if (name == "testReleaseUnitTest") {
         filter {
             excludeTestsMatching("com.ticketreminder.ui.OnboardingScreenTest")
-            excludeTestsMatching("com.ticketreminder.ui.GlassAppearanceTest")
+            excludeTestsMatching("com.ticketreminder.ui.AppearanceTest")
             excludeTestsMatching("com.ticketreminder.ui.JourneyReminderTest")
             excludeTestsMatching("com.ticketreminder.ui.reminders.ReminderCalendarTest")
             excludeTestsMatching("com.ticketreminder.ui.BookingFlowTest")

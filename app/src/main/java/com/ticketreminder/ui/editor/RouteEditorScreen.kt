@@ -95,12 +95,10 @@ import com.ticketreminder.data.Route
 import com.ticketreminder.data.TrainSummary
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.datasource.timetableMessage
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
+import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassFieldColors
-import com.ticketreminder.ui.theme.glassTopBarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -462,7 +460,6 @@ fun RouteEditorScreen(
                     }
                 }
             },
-            colors = glassTopBarColors(),
         )
 
         saveError?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }
@@ -481,7 +478,6 @@ fun RouteEditorScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     shape = MaterialTheme.shapes.large,
-                    colors = glassFieldColors(),
                     onValueChange = { newText: String ->
                         searchQuery = newText
                         showDropdown = newText.isNotBlank()
@@ -545,12 +541,11 @@ fun RouteEditorScreen(
                     val results = searchResults
                     val suggesting = showDropdown && searchQuery != "$trainNumber $trainName"
                     if (suggesting && results.isNotEmpty()) {
-                        GlassCard(
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                            strong = true,
                         ) {
                             LazyColumn(
                                 modifier = Modifier
@@ -614,12 +609,11 @@ fun RouteEditorScreen(
                             }
                         }
                     } else if (suggesting && isSearching) {
-                        GlassCard(
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                            strong = true,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                                 repeat(3) {
@@ -710,7 +704,6 @@ fun RouteEditorScreen(
             OutlinedTextField(
                 value = name,
                 shape = MaterialTheme.shapes.large,
-                colors = glassFieldColors(),
                 onValueChange = { newName: String ->
                     name = newName
                     nameTouched = true
@@ -736,7 +729,6 @@ fun RouteEditorScreen(
                     OutlinedTextField(
                         value = selectedClass?.let { "${it.code} - ${it.displayName}" } ?: "",
                         shape = MaterialTheme.shapes.large,
-                        colors = glassFieldColors(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Select class") },
@@ -835,7 +827,7 @@ private fun TimetableCard(
     val isBlank = trainNumber.isBlank()
     val isLoading = state == ScheduleLoadState.LOADING
 
-    GlassCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
@@ -1065,7 +1057,7 @@ private fun TimetableEndpoint(
                 modifier = Modifier.padding(vertical = 2.dp),
             )
             if (dayOffset > 0) {
-                GlassSurface(
+                Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
@@ -1117,7 +1109,7 @@ private fun TatkalCard(
         tween(MotionMedium, easing = MotionEasing),
         label = "Tatkal indicator",
     )
-    GlassSurface(
+    Surface(
         onClick = onToggle,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),

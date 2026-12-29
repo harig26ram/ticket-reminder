@@ -39,10 +39,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.ticketreminder.core.IST
 import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.tracking.*
-import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassFieldColors
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -138,9 +136,9 @@ internal fun TrainRadarScreen(
     val stale = cached || failure != null || snapshot?.timestamp?.isBefore(Instant.now().minusSeconds(900)) == true
     val problem = failure?.let {
         when ((it as? RadarException)?.reason) {
-            RadarException.Reason.ACCESS_DENIED -> "Loko denied access. Try mobile data."
+            RadarException.Reason.ACCESS_DENIED -> "Loko did not accept the request."
             RadarException.Reason.RATE_LIMITED -> "Loko is limiting requests. Try again later."
-            RadarException.Reason.UNAVAILABLE -> "Loko is down. Retrying automatically."
+            RadarException.Reason.UNAVAILABLE -> "Loko couldn’t return data. Retrying automatically."
             RadarException.Reason.INVALID_RESPONSE -> "Loko returned unreadable train data."
             RadarException.Reason.OUTDATED -> "No recent update from Loko."
             null -> "Can’t reach Loko. Retrying automatically."
@@ -149,11 +147,11 @@ internal fun TrainRadarScreen(
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         RadarMap(trains, selected, trainLivery(name), reset, ::select, Modifier.fillMaxSize())
         // Keep both panels reachable and a strip of map interactive on short displays.
-        GlassSurface(
+        Surface(
             modifier = Modifier.align(Alignment.TopCenter)
                 .heightIn(max = if (snapshot == null) maxHeight else maxHeight * .5f)
                 .padding(12.dp).widthIn(max = 560.dp).fillMaxWidth(),
-            strong = true, shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
+            shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
         ) {
             Column(
                 Modifier.animateContentSize(tween(MotionMedium, easing = MotionEasing))
@@ -163,10 +161,10 @@ internal fun TrainRadarScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     Column(Modifier.weight(1f)) {
                         Text("Train radar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            snapshot?.let { "Loko · ${radarTime.format(it.timestamp)}" } ?: "Loko · Network map",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                        LokoAttribution()
+                        snapshot?.let {
+                            Text("Feed update: ${radarTime.format(it.timestamp)}", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     IconButton(onClick = { select(null); query = ""; reset++ }) {
                         Icon(Icons.Filled.Public, "Show India")
@@ -181,7 +179,6 @@ internal fun TrainRadarScreen(
                         modifier = Modifier.weight(1f), singleLine = true, label = { Text("Train no.") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(14.dp),
-                        colors = glassFieldColors(),
                         trailingIcon = if (query.isEmpty()) null else ({
                             IconButton(onClick = { query = ""; selectedId = null }) {
                                 Icon(Icons.Filled.Close, "Clear search")
@@ -199,7 +196,8 @@ internal fun TrainRadarScreen(
                 if (stale) {
                     Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            listOfNotNull(if (snapshot != null) "Last known positions." else null, problem).joinToString(" "),
+                            listOfNotNull(if (snapshot != null) "Last known positions." else "No data found.", problem)
+                                .joinToString(" "),
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         )
                         TextButton(enabled = !refreshing, onClick = { retry++ }) { Text("Retry") }
@@ -218,10 +216,10 @@ internal fun TrainRadarScreen(
             }
         }
         val report = snapshot ?: return@BoxWithConstraints
-        GlassSurface(
+        Surface(
             modifier = Modifier.align(Alignment.BottomCenter).heightIn(max = maxHeight * .45f)
                 .padding(start = 12.dp, end = 12.dp, bottom = 30.dp).widthIn(max = 560.dp).fillMaxWidth(),
-            strong = true, shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
+            shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp,
         ) {
             AnimatedContent(
                 targetState = selected,
@@ -259,7 +257,8 @@ internal fun TrainRadarScreen(
                         } else {
                             Text(
                                 when {
-                                    trains.isEmpty() -> "No matching trains in this update."
+                                    report.trains.isEmpty() -> "No data found in this radar update."
+                                    trains.isEmpty() -> "No train positions match the current filters."
                                     else -> "Zoom in and tap a train. Updates about every 5 min."
                                 },
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

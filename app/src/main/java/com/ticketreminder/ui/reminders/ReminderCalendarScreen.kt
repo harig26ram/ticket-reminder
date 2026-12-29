@@ -82,7 +82,7 @@ internal fun ReminderCalendarScreen(
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().glassPane().padding(horizontal = 8.dp, vertical = 10.dp)) {
+            Column(Modifier.fillMaxWidth().surfacePanel().padding(horizontal = 8.dp, vertical = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(month.format(monthTitle), modifier = Modifier.weight(1f).padding(start = 10.dp),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -117,7 +117,7 @@ internal fun ReminderCalendarScreen(
         }
         if (visibleDates.isEmpty()) {
             item {
-                Column(Modifier.fillMaxWidth().glassPane().padding(20.dp),
+                Column(Modifier.fillMaxWidth().surfacePanel().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.NotificationsNone, null, tint = colors.primary)
                     Text(if (selection == null) "No upcoming reminders" else "No alerts for this day",
@@ -223,7 +223,7 @@ private fun JourneyGroup(
     onOpenTrip: (Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().glassPane(20.dp)) {
+    Column(Modifier.fillMaxWidth().surfacePanel(20.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }

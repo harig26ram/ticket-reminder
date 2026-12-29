@@ -1,4 +1,4 @@
-﻿package com.ticketreminder.ui.stations
+package com.ticketreminder.ui.stations
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -43,8 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,10 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.ticketreminder.data.StationSummary
 import com.ticketreminder.ui.maps.MapLibreMapView
+import com.ticketreminder.ui.maps.mapUsesDarkStyle
 import com.ticketreminder.ui.maps.pointFeature
+import com.ticketreminder.ui.maps.rememberMapStyle
 import com.ticketreminder.ui.maps.upsertGeoJson
-import com.ticketreminder.ui.theme.GlassSurface
-import com.ticketreminder.ui.theme.glassTopBarColors
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -90,8 +88,7 @@ fun StationDetailScreen(
         }
 
         Column(Modifier.fillMaxSize()) {
-            GlassSurface(
-                strong = true,
+            Surface(
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             ) {
                 TopAppBar(
@@ -133,7 +130,6 @@ fun StationDetailScreen(
                             }
                         }
                     },
-                    colors = glassTopBarColors(),
                 )
             }
 
@@ -160,8 +156,8 @@ private fun StationDetailMap(
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var savedCamera by rememberSaveable(station.code) { mutableStateOf<CameraPosition?>(null) }
-    val dark = stationMapUsesDarkStyle()
-    val style = rememberStationMapStyle(map, dark)
+    val dark = mapUsesDarkStyle()
+    val style = rememberMapStyle(map, dark)
 
     Box(modifier) {
         MapLibreMapView(
@@ -267,12 +263,7 @@ private fun MissingCoordinatesBackdrop(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .size(96.dp)
                 .background(
-                    brush = Brush.radialGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            Color.Transparent,
-                        ),
-                    ),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = CircleShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -281,7 +272,7 @@ private fun MissingCoordinatesBackdrop(modifier: Modifier = Modifier) {
                 imageVector = Icons.Filled.LocationOff,
                 contentDescription = null,
                 modifier = Modifier.size(44.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -306,8 +297,7 @@ private fun StationInfoSheet(
     station: StationSummary,
     modifier: Modifier = Modifier,
 ) {
-    GlassSurface(
-        strong = true,
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,

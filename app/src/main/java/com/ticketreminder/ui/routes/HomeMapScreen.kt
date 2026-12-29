@@ -69,18 +69,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ticketreminder.core.IST
 import com.ticketreminder.data.CatalogDao
 import com.ticketreminder.data.Route
-import com.ticketreminder.ui.maps.MAP_STYLE_DARK
+import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.hasMapCoordinate
+import com.ticketreminder.ui.maps.mapUsesDarkStyle
 import com.ticketreminder.ui.maps.pointFeature
+import com.ticketreminder.ui.maps.rememberMapStyle
 import com.ticketreminder.ui.maps.upsertGeoJson
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
+import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassFieldColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -98,8 +99,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.LocalDate
 
 private const val SRC_ROUTE_LINES = "home-route-lines"
 private const val SRC_ROUTE_ENDS = "home-route-ends"
@@ -130,23 +130,20 @@ fun HomeMapScreen(
     onOpenSettings: () -> Unit = {},
     permissionGate: com.ticketreminder.scheduling.PermissionGate,
     modifier: Modifier = Modifier,
+    trips: List<Trip> = emptyList(),
+    today: LocalDate = LocalDate.now(IST),
+    onViewTrip: (Long) -> Unit = {},
 ) {
+    val nextTrips = rememberNextTrips(trips, today)
     var searchQuery by remember { mutableStateOf("") }
     var sheetExpanded by remember { mutableStateOf(true) }
     var is3D by remember { mutableStateOf(false) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
+    val dark = mapUsesDarkStyle()
+    val style = rememberMapStyle(map, dark)
     var routeCoords by remember { mutableStateOf<Map<String, Pair<Double, Double>>>(emptyMap()) }
     var fitTick by remember { mutableStateOf(0) }
     var fittedKey by remember { mutableStateOf<String?>(null) }
-    var haloAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            haloAnimator?.cancel()
-            haloAnimator = null
-        }
-    }
 
     // Resolve route endpoint coordinates from the station catalog.
     val stationCodes = remember(routes) {
@@ -185,7 +182,6 @@ fun HomeMapScreen(
         // --- Real MapLibre map ---
         MapLibreMapView(
             modifier = Modifier.fillMaxSize(),
-            styleUri = MAP_STYLE_DARK,
             onMapReady = { mapView ->
                 mapView.getMapAsync { mapInstance ->
                     mapInstance.uiSettings.isScrollGesturesEnabled = true
@@ -194,9 +190,6 @@ fun HomeMapScreen(
                     mapInstance.uiSettings.isTiltGesturesEnabled = true
                     mapInstance.uiSettings.isCompassEnabled = true
                     map = mapInstance
-                    mapInstance.setStyle(Style.Builder().fromUri(MAP_STYLE_DARK)) { loaded ->
-                        style = loaded
-                    }
                 }
             },
         )
@@ -207,35 +200,33 @@ fun HomeMapScreen(
         // Draw / update route lines, endpoints, labels whenever data changes.
         LaunchedEffect(activeStyle, routes, routeCoords) {
             if (activeStyle == null) return@LaunchedEffect
-            drawHomeRoutes(activeStyle, routes, routeCoords)
+            drawHomeRoutes(activeStyle, routes, routeCoords, dark)
         }
 
         // Animate the origin halo while at least one route is plotted.
-        LaunchedEffect(activeStyle, routes, routeCoords) {
-            val hasOrigin = routes.any { route ->
-                routeCoords[route.fromStationCode.uppercase()] != null
-            }
-            if (activeStyle != null && hasOrigin) {
-                if (haloAnimator == null) {
-                    haloAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                        duration = 1600L
-                        repeatCount = ValueAnimator.INFINITE
-                        repeatMode = ValueAnimator.REVERSE
-                        interpolator = AccelerateDecelerateInterpolator()
-                        addUpdateListener { anim ->
-                            val t = anim.animatedValue as Float
-                            (activeStyle.getLayer(LAYER_ORIGIN_HALO) as? CircleLayer)?.setProperties(
-                                PropertyFactory.circleRadius(7f + 11f * t),
-                                PropertyFactory.circleOpacity(0.35f - 0.25f * t),
-                            )
-                        }
-                        start()
+        val hasOrigin = routes.any { route ->
+            routeCoords[route.fromStationCode.uppercase()] != null
+        }
+        DisposableEffect(activeStyle, hasOrigin) {
+            val animator = if (activeStyle != null && hasOrigin) {
+                ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 1600L
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = AccelerateDecelerateInterpolator()
+                    addUpdateListener { anim ->
+                        val t = anim.animatedValue as Float
+                        activeStyle.getLayerAs<CircleLayer>(LAYER_ORIGIN_HALO)?.setProperties(
+                            PropertyFactory.circleRadius(7f + 11f * t),
+                            PropertyFactory.circleOpacity(0.35f - 0.25f * t),
+                        )
                     }
+                    start()
                 }
             } else {
-                haloAnimator?.cancel()
-                haloAnimator = null
+                null
             }
+            onDispose { animator?.cancel() }
         }
 
         // Fit camera to the plotted routes when routes / coordinates / recenter change.
@@ -254,8 +245,7 @@ fun HomeMapScreen(
 
         // Keep the toolbar directly above the sheet throughout its expansion.
         Column(Modifier.fillMaxSize()) {
-            GlassSurface(
-                strong = true,
+            Surface(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 shadowElevation = 6.dp,
@@ -287,7 +277,6 @@ fun HomeMapScreen(
                             onValueChange = { searchQuery = it; sheetExpanded = true },
                             modifier = Modifier.weight(1f),
                             label = { Text("Search routes") },
-                            colors = glassFieldColors(),
                             leadingIcon = { Icon(Icons.Filled.Search, null) },
                             trailingIcon = if (searchQuery.isEmpty()) null else ({
                                 IconButton(onClick = { searchQuery = "" }) {
@@ -311,9 +300,8 @@ fun HomeMapScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                GlassSurface(
+                Surface(
                     shape = RoundedCornerShape(24.dp),
-                    strong = true,
                     shadowElevation = 2.dp,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -368,6 +356,8 @@ fun HomeMapScreen(
                 onAddRoute = onAddRoute,
                 onNewTrip = onNewTrip,
                 onTrackRoute = onTrackRoute,
+                nextTrips = nextTrips,
+                onViewTrip = onViewTrip,
             )
         }
     }
@@ -378,6 +368,7 @@ private fun drawHomeRoutes(
     style: Style,
     routes: List<Route>,
     coords: Map<String, Pair<Double, Double>>,
+    dark: Boolean,
 ) {
     val lineFeatures = mutableListOf<Feature>()
     val endFeatures = mutableListOf<Feature>()
@@ -433,10 +424,10 @@ private fun drawHomeRoutes(
     style.upsertGeoJson(SRC_ROUTE_LINES, lineFeatures)
     style.upsertGeoJson(SRC_ROUTE_ENDS, endFeatures)
     style.upsertGeoJson("home-route-origins", originFeatures)
-    ensureHomeLayers(style)
+    ensureHomeLayers(style, dark)
 }
 
-private fun ensureHomeLayers(style: Style) {
+private fun ensureHomeLayers(style: Style, dark: Boolean) {
     if (style.getLayer("home-route-glow") == null) {
         style.addLayer(
             LineLayer("home-route-glow", SRC_ROUTE_LINES).withProperties(
@@ -489,8 +480,8 @@ private fun ensureHomeLayers(style: Style) {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                 PropertyFactory.textSize(10.5f),
-                PropertyFactory.textColor("#F8FAFC"),
-                PropertyFactory.textHaloColor("#0F172A"),
+                PropertyFactory.textColor(if (dark) "#F8FAFC" else "#152339"),
+                PropertyFactory.textHaloColor(if (dark) "#0F172A" else "#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.6f),
                 PropertyFactory.textOffset(arrayOf(0f, 1.25f)),
                 PropertyFactory.textAllowOverlap(true),
@@ -559,6 +550,8 @@ private fun RoutesBottomSheet(
     onAddRoute: () -> Unit,
     onNewTrip: (Long) -> Unit,
     onTrackRoute: (Route) -> Unit,
+    nextTrips: Map<Long, Trip>,
+    onViewTrip: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chevronRotation by animateFloatAsState(
@@ -566,8 +559,7 @@ private fun RoutesBottomSheet(
         animationSpec = tween(MotionMedium, easing = MotionEasing),
         label = "routes-chevron",
     )
-    GlassSurface(
-        strong = true,
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -660,13 +652,14 @@ private fun RoutesBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 4.dp),
                     ) {
-                        items(routes, key = { it.value.id }) { (index, route) ->
+                        items(routes, key = { it.value.id }) { (_, route) ->
                             HomeRouteCard(
                                 route = route,
-                                index = index,
                                 onClick = { onEditRoute(route.id) },
                                 onNewTrip = { onNewTrip(route.id) },
                                 onTrack = { onTrackRoute(route) },
+                                nextTrip = nextTrips[route.id],
+                                onViewTrip = onViewTrip,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -683,16 +676,14 @@ private fun RoutesBottomSheet(
 @Composable
 private fun HomeRouteCard(
     route: Route,
-    index: Int,
     onClick: () -> Unit,
     onNewTrip: () -> Unit,
     onTrack: () -> Unit,
+    nextTrip: Trip?,
+    onViewTrip: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
-    val lineColor = Color(android.graphics.Color.parseColor(RoutePalette[index % RoutePalette.size]))
-
-    GlassCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -701,54 +692,39 @@ private fun HomeRouteCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         onClick = onClick,
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(lineColor, RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Train,
-                    contentDescription = null,
-                    tint = Color(0xFF111B2B),
-                    modifier = Modifier.size(22.dp),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${route.trainNumber} · ${route.travelClass.displayName}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = route.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FilledTonalIconButton(onClick = onTrack) {
+                    Icon(Icons.Filled.Place, contentDescription = "Track live")
+                }
             }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = route.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${route.trainNumber} · ${route.fromStationCode} → ${route.toStationCode}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${route.departureTime.format(timeFormatter)} → ${route.arrivalTime.format(timeFormatter)} · ${route.travelClass.code}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            RouteStations(route)
+            if (nextTrip != null) {
+                NextJourney(nextTrip, onClick = { onViewTrip(nextTrip.id) })
             }
-
-            FilledTonalIconButton(onClick = onTrack) {
-                Icon(Icons.Filled.Place, contentDescription = "Track live")
-            }
+            SetRemindersButton(
+                onClick = onNewTrip,
+                label = if (nextTrip == null) "Set reminders" else "Add reminders",
+            )
         }
-        SetRemindersButton(
-            onClick = onNewTrip,
-            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
-        )
     }
 }

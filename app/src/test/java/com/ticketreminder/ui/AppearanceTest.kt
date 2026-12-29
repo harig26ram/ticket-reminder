@@ -3,20 +3,20 @@ package com.ticketreminder.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import com.ticketreminder.core.TravelClass
-import com.ticketreminder.data.Route
+import androidx.compose.ui.unit.dp
 import com.ticketreminder.ui.newtrip.JourneyDateCard
 import com.ticketreminder.ui.onboarding.OnboardingScreen
-import com.ticketreminder.ui.routes.RouteCard
 import com.ticketreminder.ui.theme.AppTheme
-import com.ticketreminder.ui.theme.LocalGlassEnabled
 import com.ticketreminder.ui.theme.ThemeMode
 import com.ticketreminder.update.UpdateDialog
 import com.ticketreminder.update.UpdateInfo
@@ -28,39 +28,30 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h800dp-xhdpi")
-class GlassAppearanceTest {
+class AppearanceTest {
     @get:Rule val ui = createComposeRule()
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun switchingGlassRepaintsBothDateAndRouteCardsAndRestoresSolidMode() {
-        val glass = mutableStateOf(false)
+    fun journeyDateCardIsOpaqueInLightAndDarkMode() {
+        val backdrop = mutableStateOf(Color.White)
         val mode = mutableStateOf(ThemeMode.LIGHT)
         val day = LocalDate.of(2027, 3, 21)
-        val route = Route(1, "Express", "20602", "BDNK", "MAS", LocalTime.NOON,
-            LocalTime.of(22, 0), TravelClass.SLEEPER, createdAt = Instant.EPOCH)
         lateinit var view: View
         ui.setContent {
             view = LocalView.current
             AppTheme(themeMode = mode.value) {
-                CompositionLocalProvider(LocalGlassEnabled provides glass.value) {
-                    Surface {
-                        Column {
-                            JourneyDateCard(null, day, "BDNK", {})
-                            RouteCard(route, 0, {}, {}, {}, onDelete = {})
-                        }
-                    }
+                Box(Modifier.fillMaxWidth().background(backdrop.value).padding(horizontal = 16.dp)) {
+                    JourneyDateCard(null, day, "BDNK", {})
                 }
             }
         }
-        fun draw(enabled: Boolean): Bitmap {
-            ui.runOnIdle { glass.value = enabled }
+        fun draw(color: Color): Bitmap {
+            ui.runOnIdle { backdrop.value = color }
             ui.waitForIdle()
             return ui.runOnIdle {
                 Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
@@ -70,15 +61,15 @@ class GlassAppearanceTest {
         }
         for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             ui.runOnIdle { mode.value = theme }
-            val solid = draw(false)
-            val dateBottom = ui.onNodeWithText("Choose journey date").fetchSemanticsNode().boundsInRoot.bottom.toInt()
-            val pane = draw(true)
-            fun changes(top: Int, bottom: Int) = (top until bottom step 4).any { y ->
-                (0 until solid.width step 4).any { x -> solid.getPixel(x, y) != pane.getPixel(x, y) }
+            val lightBackdrop = draw(Color.White)
+            val darkBackdrop = draw(Color.Black)
+            val picker = ui.onNodeWithText("Choose journey date").fetchSemanticsNode().boundsInRoot
+            val y = picker.center.y.toInt()
+            val centerX = lightBackdrop.width / 2
+            assertNotEquals(lightBackdrop.getPixel(0, y), darkBackdrop.getPixel(0, y))
+            for (x in centerX - 10..centerX + 10) {
+                assertEquals("Journey picker background in $theme", lightBackdrop.getPixel(x, y), darkBackdrop.getPixel(x, y))
             }
-            assertTrue("Journey picker ignored glass in $theme", changes(0, dateBottom))
-            assertTrue("Route ignored glass in $theme", changes(dateBottom + 8, solid.height))
-            assertTrue("Solid mode did not return", solid.sameAs(draw(false)))
         }
     }
 

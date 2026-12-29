@@ -61,11 +61,11 @@ On 1.2.8, leave **Include test releases** on and tap **Check for updates** to tr
 
 ### Appearance
 
-Choose **System**, **Light** or **Dark** under **Settings → Appearance**. **Liquid glass** adds translucent panels and soft highlights across setup, routes, bookings, reminders, tracking, maps and dialogs. Turn it off for solid surfaces. Maps use denser panels to keep controls readable over the tiles.
+Choose **System**, **Light** or **Dark** under **Settings → Appearance**. Cards, navigation, and dialogs use solid surfaces. Maps follow the same appearance setting.
 
 ## Set booking reminders
 
-On a saved route, tap **Set reminders** and choose the date the train leaves its first station. Check the booking opening time and the individual alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
+Saved routes show the next upcoming journey and its booking status when one is available. Tap **View trip** for details. To set another reminder, choose the date the train leaves its first station, check the booking opening time and alert times, then tap **Set reminders**. When creating a route, choose the date and tap **Save & set reminders**. Saving a route without a date creates no alarms.
 
 Open **Reminders** to see upcoming alerts grouped by journey date. Green circles mark journey dates, and dots mark when alerts fire in IST. Tap a day to show journeys departing or with alerts firing that day. Expand a card to see its alerts and tap an alert to open the trip. **Show all** restores the full list, and **+** starts a new reminder.
 
@@ -86,11 +86,17 @@ The app uses [bundled text recognition](https://developers.google.com/ml-kit/vis
 
 ### Updating PNR status
 
-Use **Check PNR** in a trip, enter the PNR on the official site, then share a clear screenshot of the result with Ticket Reminder. Include the train, boarding date, class and passenger status columns. Review the matching trip and save. This build does not poll PNRs.
+Use **Check PNR** under **Track → Your trips** or inside a trip. Enter the PNR on the Indian Railways enquiry page to view the booking without uploading a ticket. To save the result in Ticket Reminder, update the trip manually or share a screenshot showing the train, boarding date, class and passenger status. Review the matching trip and save. PNR lookup runs in your browser.
 
 IRCTC lists PNR enquiry in [TIES policy section 2.6](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=2). [Sections 15.1 and 15.2](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=6) require approval and a signed agreement before integration. [Section 15.7](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=7) restricts API sharing. Confirm that background checks, storage and notifications are authorized and obtain the permitted frequency and retention period before enabling automatic tracking.
 
 With approved access, offer an opt-in per journey. Keep provider credentials on the approved backend and store a revocable trip token on the phone. Encrypt the minimum required data, keep PNRs out of logs and notifications, and delete them on opt-out or expiry. Use provider events if available or rate-limited checks for RAC and waitlisted tickets. Retry temporary failures with backoff. Match the train and date, ignore stale results, prompt on mixed passenger statuses, and notify only on changes. Stop checks after confirmation, cancellation or departure. Keep reminder times independent.
+
+### Train maps
+
+Open **Track → Train radar** and zoom in to see train numbers. Tap a marker to select the train. Reported markers move between recent updates as new positions arrive. In a trip's live map, **Zoom to train** centers the map on the latest available position. Both maps follow the app's appearance setting. The radar distinguishes reported positions from estimates, and the feed update time shows how recent the radar data is. Individual tracking can use [Loko's train status feed](https://loko.devh.in/docs/live-train-status).
+
+For **Quick track**, enter the date the train left its first station in IST. For a train that started on 29 December 2026 and is still moving after midnight, use **29/12/2026** or **2026-12-29**. A failed refresh keeps the last report visible with its position time.
 
 ## Permissions Rationale
 

@@ -40,11 +40,10 @@ import com.ticketreminder.tracking.PositionInterpolator
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingResult
 import com.ticketreminder.tracking.TrackingStation
-import com.ticketreminder.ui.theme.GlassCard
+import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassPane
-import com.ticketreminder.ui.theme.glassTopBarColors
+import com.ticketreminder.ui.theme.surfacePanel
 import kotlinx.coroutines.delay
 
 /**
@@ -66,16 +65,13 @@ fun LiveTrackingScreen(
 ) {
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(trainNumber, journeyDate) { mutableStateOf(false) }
     var trackingResult by remember { mutableStateOf<TrackingResult>(TrackingResult.Loading) }
-    var isLoading by remember { mutableStateOf(true) }
-    var lastRefresh by remember { mutableStateOf(0L) }
+    var refreshTick by remember { mutableStateOf(0) }
 
     // Auto-refresh every 60 seconds
-    LaunchedEffect(trainNumber, journeyDate) {
+    LaunchedEffect(trackingSource, trainNumber, journeyDate, refreshTick) {
+        trackingResult = TrackingResult.Loading
         while (true) {
-            isLoading = true
             trackingResult = trackingSource.track(trainNumber, journeyDate)
-            isLoading = false
-            lastRefresh = System.currentTimeMillis()
             delay(60_000) // Refresh every 60 seconds
         }
     }
@@ -83,15 +79,12 @@ fun LiveTrackingScreen(
     Column(modifier = modifier.fillMaxSize()) {
         // Top bar
         TopAppBar(
-            colors = glassTopBarColors(),
             title = { Text("Live Tracking") },
             navigationIcon = {
                 TextButton(onClick = onBack) { Text("←") }
             },
             actions = {
-                TextButton(onClick = {
-                    // Manual refresh triggered by re-launching the effect
-                }) { Text("🔄") }
+                TextButton(onClick = { refreshTick++ }) { Text("🔄") }
             }
         )
 
@@ -104,7 +97,7 @@ fun LiveTrackingScreen(
             // Train header
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().glassPane(20.dp).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().surfacePanel(20.dp).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -155,8 +148,8 @@ fun LiveTrackingScreen(
                 is TrackingResult.NoData -> {
                     item {
                         ErrorCard(
-                            message = "No live data available. Check your internet connection.",
-                            onRetry = { /* trigger refresh */ },
+                            message = "No data found",
+                            onRetry = { refreshTick++ },
                         )
                     }
                 }
@@ -164,22 +157,37 @@ fun LiveTrackingScreen(
                     item {
                         ErrorCard(
                             message = (trackingResult as TrackingResult.Error).message,
-                            onRetry = { /* trigger refresh */ },
+                            onRetry = { refreshTick++ },
                         )
                     }
                 }
                 is TrackingResult.Success -> {
                     val success = trackingResult as TrackingResult.Success
                     val position = success.stopSummary(expanded)
+                    val isLoko = success.sourceName == "Loko"
 
                     // Live status card
                     item {
-                        LiveStatusCard(position = position)
+                        LiveStatusCard(position = position, isLoko = isLoko)
+                    }
+                    if (isLoko) {
+                        item(key = "loko-attribution") {
+                            Column {
+                                LokoAttribution()
+                                if (position.lastUpdated.epochSecond > 0) {
+                                    Text(
+                                        text = "Position time: ${formatTrackingTime(position.lastUpdated)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Map view
                     item {
                         LiveTrackingMap(
+                            positionSource = success.sourceName,
                             stations = success.stations,
                             currentPosition = position,
                             trainName = trainName,
@@ -187,7 +195,7 @@ fun LiveTrackingScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(240.dp)
-                                .glassPane(20.dp),
+                                .surfacePanel(20.dp),
                         )
                     }
 
@@ -209,10 +217,11 @@ fun LiveTrackingScreen(
 }
 
 @Composable
-private fun LiveStatusCard(position: LiveTrainPosition) {
+private fun LiveStatusCard(position: LiveTrainPosition, isLoko: Boolean) {
+    val statusLabel = if (isLoko) "Reported" else "Live"
     val statusColor = if (position.delayMinutes <= 0) MaterialTheme.colorScheme.trackingOnTime
         else MaterialTheme.colorScheme.trackingLate
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -238,7 +247,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         ),
                 )
                 Text(
-                    text = if (position.delayMinutes <= 0) "Live — On time" else "Live — ${position.delayMinutes} min late",
+                    text = if (position.delayMinutes <= 0) "$statusLabel — On time" else "$statusLabel — ${position.delayMinutes} min late",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = statusColor,
@@ -288,7 +297,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "${position.speedKmh} km/h",
+                        text = if (isLoko) "Unavailable" else "${position.speedKmh} km/h",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -315,7 +324,7 @@ private fun LiveStatusCard(position: LiveTrainPosition) {
 private fun JourneyProgressBar(progress: Float) {
     val target = progress.coerceIn(0f, 1f)
     val displayed by animateFloatAsState(target, tween(MotionMedium, easing = MotionEasing), label = "journey-progress")
-    Column(Modifier.fillMaxWidth().glassPane(16.dp).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().surfacePanel(16.dp).padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -359,7 +368,7 @@ private fun JourneyProgressBar(progress: Float) {
 @Composable
 private fun TrackingStationRow(station: TrackingStation, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().glassPane(16.dp).padding(12.dp),
+        modifier = modifier.fillMaxWidth().surfacePanel(16.dp).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -430,7 +439,7 @@ private fun TrackingStationRow(station: TrackingStation, modifier: Modifier = Mo
 
 @Composable
 private fun ErrorCard(message: String, onRetry: () -> Unit) {
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,

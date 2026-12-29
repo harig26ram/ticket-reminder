@@ -2,6 +2,12 @@ package com.ticketreminder.ui.tracking
 
 import android.animation.ValueAnimator
 import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,14 +15,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.ticketreminder.tracking.LiveTrainPosition
 import com.ticketreminder.tracking.StationStatus
 import com.ticketreminder.tracking.TrackingStation
-import com.ticketreminder.ui.maps.MAP_STYLE_DARK
 import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.hasMapCoordinate
+import com.ticketreminder.ui.maps.mapUsesDarkStyle
 import com.ticketreminder.ui.maps.pointFeature
+import com.ticketreminder.ui.maps.rememberMapStyle
 import com.ticketreminder.ui.maps.upsertGeoJson
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -33,6 +42,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import kotlin.math.max
 
 private const val SRC_ROUTE = "tracking-route"
 private const val SRC_STATIONS = "tracking-stations"
@@ -40,6 +50,7 @@ private const val SRC_LABELS = "tracking-labels"
 private const val SRC_TRAIN = "tracking-train"
 private const val SRC_DEVICE = "tracking-device"
 private const val LAYER_TRAIN_HALO = "tracking-train-halo"
+private const val LAYER_TRAIN_MARKER = "tracking-train-marker"
 
 private const val COLOR_PASSED = "#22C55E"
 private const val COLOR_CURRENT_STATION = "#38BDF8"
@@ -57,7 +68,7 @@ data class DeviceLocation(
 /**
  * MapLibre GL map view for live train tracking.
  *
- * Uses OpenFreeMap's free dark vector style (no API key) and renders:
+ * Uses the app's resolved theme for the basemap and renders:
  * - the route line through every station that has coordinates,
  * - station dots colored by status (passed / current / upcoming / skipped),
  * - labels for the current and next station,
@@ -78,84 +89,105 @@ fun LiveTrackingMap(
     deviceLocation: DeviceLocation? = null,
     trainName: String = "",
     showAllStations: Boolean = false,
+    positionSource: String = "",
 ) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
-    var fittedKey by remember { mutableStateOf<String?>(null) }
-    var haloAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
+    val dark = mapUsesDarkStyle()
+    val style = rememberMapStyle(map, dark)
+    var fittedRoute by remember(map, currentPosition?.trainNumber) { mutableStateOf<Boolean?>(null) }
+    var previousPosition by remember(style, positionSource) { mutableStateOf<LiveTrainPosition?>(null) }
+    val trainPoint = remember(stations, currentPosition) { trainPoint(stations, currentPosition) }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            haloAnimator?.cancel()
-            haloAnimator = null
-        }
-    }
-
-    MapLibreMapView(
-        modifier = modifier,
-        onMapReady = { mapView ->
+    Box(modifier) {
+        MapLibreMapView(Modifier.matchParentSize()) { mapView ->
             mapView.getMapAsync { mapInstance ->
                 mapInstance.uiSettings.isCompassEnabled = true
                 mapInstance.uiSettings.isRotateGesturesEnabled = true
                 mapInstance.uiSettings.isTiltGesturesEnabled = true
                 map = mapInstance
-                mapInstance.setStyle(Style.Builder().fromUri(MAP_STYLE_DARK)) { loaded ->
-                    style = loaded
-                }
             }
-        },
-    )
+        }
+        val activeMap = map
+        if (activeMap != null && trainPoint != null) {
+            FilledTonalIconButton(
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 54.dp, end = 8.dp),
+                onClick = {
+                    activeMap.animateCamera(CameraUpdateFactory.newLatLngZoom(
+                        LatLng(trainPoint.latitude(), trainPoint.longitude()), max(13.0, activeMap.cameraPosition.zoom),
+                    ))
+                },
+            ) { Icon(Icons.Filled.CenterFocusStrong, contentDescription = "Zoom to train") }
+        }
+    }
 
     val activeMap = map
     val activeStyle = style
     val livery = remember(trainName) { trainLivery(trainName) }
     TrainModelImage(activeMap, activeStyle, "train-model", livery)
-    LaunchedEffect(activeMap, activeStyle, stations, currentPosition, deviceLocation, showAllStations) {
-        if (activeMap == null || activeStyle == null) return@LaunchedEffect
+    LaunchedEffect(activeStyle, stations, currentPosition, deviceLocation, showAllStations, dark) {
+        if (activeStyle != null) applyTrackingStyle(activeStyle, stations, currentPosition, deviceLocation, showAllStations, dark)
+    }
 
-        applyTrackingStyle(activeStyle, stations, currentPosition, deviceLocation, showAllStations)
-
-        val fitKey = buildString {
-            append(currentPosition?.trainNumber.orEmpty())
-            append('|')
-            stations.forEach { append(it.code).append(it.lat).append(it.lng).append(',') }
-        }
-        if (fitKey != fittedKey) {
-            fittedKey = fitKey
-            fitCameraToRoute(activeMap, stations, currentPosition, fitPadding)
-        }
-
-        if (haloAnimator == null) {
-            haloAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 1500L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                interpolator = AccelerateDecelerateInterpolator()
-                addUpdateListener { anim ->
-                    val t = anim.animatedValue as Float
-                    (activeStyle.getLayer(LAYER_TRAIN_HALO) as? CircleLayer)?.setProperties(
-                        PropertyFactory.circleRadius(15f + 9f * t),
-                        PropertyFactory.circleOpacity(0.32f - 0.20f * t),
-                    )
-                }
-                start()
-            }
+    val hasCoordinates = trainPoint != null || stations.any { hasMapCoordinate(it.lat, it.lng) }
+    LaunchedEffect(activeMap, activeStyle, hasCoordinates) {
+        if (activeMap != null && activeStyle != null && (fittedRoute == null || (fittedRoute == false && hasCoordinates))) {
+            fittedRoute = hasCoordinates
+            fitCameraToRoute(activeMap, stations, trainPoint, fitPadding)
         }
     }
-    LaunchedEffect(activeStyle, currentPosition?.trainNumber) {
-        if (currentPosition == null) return@LaunchedEffect
-        val marker = activeStyle?.getLayer("tracking-train-marker") as? SymbolLayer ?: return@LaunchedEffect
-        animateTrainEntry { scale -> marker.setProperties(PropertyFactory.iconSize(scale)) }
+
+    LaunchedEffect(activeStyle, trainPoint, currentPosition, positionSource) {
+        if (activeStyle == null) return@LaunchedEffect
+        val previous = previousPosition
+        previousPosition = currentPosition
+        val start = if (currentPosition != null && previous != null && previous.trainNumber == currentPosition.trainNumber &&
+            isNewNearbyReport(previous.lastUpdated, currentPosition.lastUpdated) &&
+            hasMapCoordinate(currentPosition.currentLat, currentPosition.currentLng) &&
+            hasMapCoordinate(previous.currentLat, previous.currentLng)
+        ) Point.fromLngLat(previous.currentLng, previous.currentLat) else null
+        if (trainPoint != null && start != null && start != trainPoint) {
+            animateTrainMovement { progress ->
+                val point = interpolateTrainPoint(start, trainPoint, progress)
+                activeStyle.upsertGeoJson(SRC_TRAIN, listOf(Feature.fromGeometry(point)))
+            }
+        }
+        activeStyle.upsertGeoJson(SRC_TRAIN, listOfNotNull(trainPoint?.let { Feature.fromGeometry(it) }))
+    }
+    LaunchedEffect(activeStyle, currentPosition?.trainNumber, trainPoint != null) {
+        if (trainPoint == null) return@LaunchedEffect
+        val marker = activeStyle?.getLayerAs<SymbolLayer>(LAYER_TRAIN_MARKER) ?: return@LaunchedEffect
+        animateTrainEntry { scale -> marker.setProperties(PropertyFactory.iconSize(trainIconSize(scale))) }
+    }
+
+    DisposableEffect(activeStyle, trainPoint != null) {
+        if (activeStyle == null || trainPoint == null) return@DisposableEffect onDispose {}
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1500L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                (activeStyle.getLayer(LAYER_TRAIN_HALO) as? CircleLayer)?.setProperties(
+                    PropertyFactory.circleRadius(15f + 9f * t),
+                    PropertyFactory.circleOpacity(0.32f - 0.20f * t),
+                )
+            }
+            start()
+        }
+        onDispose { animator.cancel() }
     }
 }
 
-private fun ensureTrackingLayers(style: Style) {
+private fun ensureTrackingLayers(style: Style, dark: Boolean) {
     if (style.getLayer("tracking-route-glow") == null) {
         style.addLayer(
             LineLayer("tracking-route-glow", SRC_ROUTE).withProperties(
                 PropertyFactory.lineColor("#6366F1"),
                 PropertyFactory.lineWidth(11f),
-                PropertyFactory.lineOpacity(0.22f),
+                PropertyFactory.lineOpacity(Expression.interpolate(
+                    Expression.linear(), Expression.zoom(), Expression.stop(10, 0.22f), Expression.stop(12, 0f),
+                )),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -164,8 +196,12 @@ private fun ensureTrackingLayers(style: Style) {
     if (style.getLayer("tracking-route-line") == null) {
         style.addLayer(
             LineLayer("tracking-route-line", SRC_ROUTE).withProperties(
-                PropertyFactory.lineColor("#A5B4FC"),
+                PropertyFactory.lineColor(if (dark) "#A5B4FC" else "#4F46A0"),
                 PropertyFactory.lineWidth(3.5f),
+                // At high zoom the basemap's railway geometry gives a more useful view than straight station links.
+                PropertyFactory.lineOpacity(Expression.interpolate(
+                    Expression.linear(), Expression.zoom(), Expression.stop(10, 1f), Expression.stop(12, 0f),
+                )),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -177,7 +213,7 @@ private fun ensureTrackingLayers(style: Style) {
                 PropertyFactory.circleRadius(Expression.get("radius")),
                 PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
                 PropertyFactory.circleStrokeWidth(1.5f),
-                PropertyFactory.circleStrokeColor("#0F172A"),
+                PropertyFactory.circleStrokeColor(if (dark) "#0F172A" else "#FFFFFF"),
             ),
         )
     }
@@ -187,8 +223,8 @@ private fun ensureTrackingLayers(style: Style) {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textColor("#F8FAFC"),
-                PropertyFactory.textHaloColor("#0F172A"),
+                PropertyFactory.textColor(if (dark) "#F8FAFC" else "#162437"),
+                PropertyFactory.textHaloColor(if (dark) "#0F172A" else "#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.6f),
                 PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
                 PropertyFactory.textAllowOverlap(true),
@@ -223,17 +259,23 @@ private fun ensureTrackingLayers(style: Style) {
             ),
         )
     }
-    if (style.getLayer("tracking-train-marker") == null) {
+    if (style.getLayer(LAYER_TRAIN_MARKER) == null) {
         style.addLayer(
-            SymbolLayer("tracking-train-marker", SRC_TRAIN).withProperties(
+            SymbolLayer(LAYER_TRAIN_MARKER, SRC_TRAIN).withProperties(
                 PropertyFactory.iconImage("train-model"),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconSize(trainIconSize(1f)),
                 PropertyFactory.iconOffset(arrayOf(0f, -13f)),
             ),
         )
     }
 }
+
+private fun trainIconSize(scale: Float): Expression = Expression.interpolate(
+    Expression.linear(), Expression.zoom(), Expression.stop(5, .8f * scale),
+    Expression.stop(13, 1.15f * scale), Expression.stop(17, 1.35f * scale),
+)
 
 private fun applyTrackingStyle(
     style: Style,
@@ -241,6 +283,7 @@ private fun applyTrackingStyle(
     position: LiveTrainPosition?,
     deviceLocation: DeviceLocation?,
     showAllStations: Boolean,
+    dark: Boolean,
 ) {
     // Route line through stations with usable coordinates.
     val routeFeatures = mutableListOf<Feature>()
@@ -313,22 +356,6 @@ private fun applyTrackingStyle(
         }
     }
 
-    // Train marker: prefer live coordinates, fall back to current station.
-    val trainCoord = position
-        ?.takeIf { hasMapCoordinate(it.currentLat, it.currentLng) }
-        ?.let { it.currentLat to it.currentLng }
-        ?: stations.firstOrNull {
-            it.code.equals(position?.currentStationCode, ignoreCase = true) &&
-                hasMapCoordinate(it.lat, it.lng)
-        }?.let { it.lat to it.lng }
-        ?: stations.firstOrNull { it.status == StationStatus.CURRENT && hasMapCoordinate(it.lat, it.lng) }
-            ?.let { it.lat to it.lng }
-    val trainFeatures = if (trainCoord != null) {
-        listOf(pointFeature(trainCoord.first, trainCoord.second))
-    } else {
-        emptyList()
-    }
-
     val deviceFeatures = if (deviceLocation != null && hasMapCoordinate(deviceLocation.lat, deviceLocation.lng)) {
         listOf(pointFeature(deviceLocation.lat, deviceLocation.lng))
     } else {
@@ -339,15 +366,24 @@ private fun applyTrackingStyle(
     style.upsertGeoJson(SRC_ROUTE, routeFeatures)
     style.upsertGeoJson(SRC_STATIONS, stationFeatures)
     style.upsertGeoJson(SRC_LABELS, labelFeatures)
-    style.upsertGeoJson(SRC_TRAIN, trainFeatures)
+    if (style.getSource(SRC_TRAIN) == null) style.upsertGeoJson(SRC_TRAIN, emptyList())
     style.upsertGeoJson(SRC_DEVICE, deviceFeatures)
-    ensureTrackingLayers(style)
+    ensureTrackingLayers(style, dark)
 }
+
+private fun trainPoint(stations: List<TrackingStation>, position: LiveTrainPosition?): Point? =
+    position?.takeIf { hasMapCoordinate(it.currentLat, it.currentLng) }
+        ?.let { Point.fromLngLat(it.currentLng, it.currentLat) }
+        ?: stations.firstOrNull {
+            it.code.equals(position?.currentStationCode, ignoreCase = true) && hasMapCoordinate(it.lat, it.lng)
+        }?.let { Point.fromLngLat(it.lng, it.lat) }
+        ?: stations.firstOrNull { it.status == StationStatus.CURRENT && hasMapCoordinate(it.lat, it.lng) }
+            ?.let { Point.fromLngLat(it.lng, it.lat) }
 
 private fun fitCameraToRoute(
     map: MapLibreMap,
     stations: List<TrackingStation>,
-    position: LiveTrainPosition?,
+    position: Point?,
     padding: Int,
 ) {
     val points = buildList {
@@ -356,9 +392,7 @@ private fun fitCameraToRoute(
                 add(LatLng(station.lat, station.lng))
             }
         }
-        if (position != null && hasMapCoordinate(position.currentLat, position.currentLng)) {
-            add(LatLng(position.currentLat, position.currentLng))
-        }
+        if (position != null) add(LatLng(position.latitude(), position.longitude()))
     }
 
     when {

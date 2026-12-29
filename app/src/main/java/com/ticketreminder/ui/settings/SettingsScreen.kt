@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import com.ticketreminder.ui.theme.GlassCard
+import androidx.compose.material3.Card
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -54,7 +54,6 @@ import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.update.UpdateCoordinator
-import com.ticketreminder.ui.theme.LocalGlassEnabled
 
 /**
  * SettingsScreen — app settings with:
@@ -72,7 +71,6 @@ fun SettingsScreen(
     updateCoordinator: UpdateCoordinator,
     themeMode: String = "SYSTEM",
     onThemeModeChange: (String) -> Unit = {},
-    onGlassChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -115,7 +113,7 @@ fun SettingsScreen(
             }
         }
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -130,15 +128,6 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    val glass = LocalGlassEnabled.current
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(glass, role = Role.Switch, onValueChange = onGlassChange)
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Liquid glass", modifier = Modifier.weight(1f))
-                        Switch(checked = glass, onCheckedChange = null)
-                    }
                     val modes = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark")
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         modes.forEachIndexed { index, (value, label) ->
@@ -156,7 +145,7 @@ fun SettingsScreen(
 
         // Chart Rule Version Section
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -226,7 +215,7 @@ fun SettingsScreen(
 
         // Exact Alarm Permission Section
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -293,7 +282,7 @@ fun SettingsScreen(
 
         // Notification Channel Settings Section
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -311,7 +300,7 @@ fun SettingsScreen(
 
         // App Updates Section
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -373,7 +362,7 @@ fun SettingsScreen(
 
         // About Section
         item {
-            GlassCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

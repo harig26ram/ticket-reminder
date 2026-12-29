@@ -3,6 +3,7 @@ package com.ticketreminder.ui.newtrip
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,11 +28,8 @@ import com.ticketreminder.core.IST
 import com.ticketreminder.core.ReminderEngine
 import com.ticketreminder.data.Route
 import com.ticketreminder.scheduling.ExactAlarmScheduler
-import com.ticketreminder.ui.theme.GlassCard
-import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
-import com.ticketreminder.ui.theme.glassTopBarColors
 import com.ticketreminder.ui.toDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -60,7 +59,6 @@ fun NewTripScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Booking reminders", style = MaterialTheme.typography.titleLarge) },
-            colors = glassTopBarColors(),
             navigationIcon = {
                 IconButton(onClick = onBack, enabled = !saving) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
@@ -77,13 +75,13 @@ fun NewTripScreen(
         ) {
             var choosing by remember { mutableStateOf(false) }
             Box {
-                GlassCard(
-                    onClick = if (routes.size > 1) { { choosing = true } } else null,
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = CardDefaults.outlinedCardBorder(),
-                    colors = CardDefaults.outlinedCardColors(disabledContentColor = MaterialTheme.colorScheme.onSurface),
+                val shape = RoundedCornerShape(16.dp)
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth().clip(shape).then(
+                        if (routes.size > 1) Modifier.clickable(enabled = !saving) { choosing = true }
+                        else Modifier,
+                    ),
+                    shape = shape,
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -121,10 +119,9 @@ fun NewTripScreen(
             ReminderPreview(reminders, clock)
             ReminderPermissions(reminders)
         }
-        GlassSurface(
+        Surface(
             tonalElevation = 3.dp,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            strong = true,
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

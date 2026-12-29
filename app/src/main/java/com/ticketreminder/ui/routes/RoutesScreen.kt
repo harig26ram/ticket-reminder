@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -26,17 +27,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ticketreminder.core.BookingStatus
+import com.ticketreminder.core.IST
 import com.ticketreminder.data.Route
+import com.ticketreminder.data.Trip
 import com.ticketreminder.scheduling.PermissionGate
-import com.ticketreminder.ui.theme.GlassCard
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.StaggerDelay
+import java.time.LocalDate
 
 /**
  * RoutesScreen — main screen showing all saved routes.
@@ -61,8 +66,12 @@ fun RoutesScreen(
     modifier: Modifier = Modifier,
     exactAlarmGranted: Boolean = true,
     permissionGate: PermissionGate = PermissionGate.DEFAULT,
+    trips: List<Trip> = emptyList(),
+    today: LocalDate = LocalDate.now(IST),
+    onViewTrip: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val nextTrips = rememberNextTrips(trips, today)
 
     // Compute degraded mode from permission gate if not explicitly provided via test seam
     val showDegradedBanner = !exactAlarmGranted && !permissionGate.canScheduleExact(context)
@@ -74,7 +83,7 @@ fun RoutesScreen(
         ) {
             // Degraded-mode banner at top
             if (showDegradedBanner) {
-                GlassCard(
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
@@ -132,7 +141,7 @@ fun RoutesScreen(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        GlassCard(
+                        Card(
                             onClick = onAddRoute,
                             shape = RoundedCornerShape(24.dp),
                         ) {
@@ -171,6 +180,8 @@ fun RoutesScreen(
                                 onNewTrip = { onNewTrip(route.id) },
                                 onTrack = { onTrackRoute(route) },
                                 onDelete = { onDeleteRoute(route.id) },
+                                nextTrip = nextTrips[route.id],
+                                onViewTrip = onViewTrip,
                                 modifier = Modifier.animateItem(
                                     fadeInSpec = tween(MotionMedium, index.coerceAtMost(3) * StaggerDelay, MotionEasing),
                                     placementSpec = tween(MotionMedium, easing = MotionEasing),
@@ -206,3 +217,14 @@ fun RoutesScreen(
         }
     }
 }
+
+@Composable
+internal fun rememberNextTrips(trips: List<Trip>, today: LocalDate): Map<Long, Trip> =
+    remember(trips, today) {
+        trips.filter { trip ->
+            trip.journeyDate >= today &&
+                trip.bookingStatus != BookingStatus.CANCELLED &&
+                trip.bookingStatus != BookingStatus.COMPLETED
+        }.groupBy { it.routeId }
+            .mapValues { (_, journeys) -> journeys.minBy { it.journeyDate } }
+    }

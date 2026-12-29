@@ -1,4 +1,4 @@
-package com.ticketreminder.ui.stations
+package com.ticketreminder.ui.maps
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
-import com.ticketreminder.ui.maps.MAP_STYLE_DARK
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.FillLayer
@@ -19,17 +18,18 @@ import org.maplibre.android.style.layers.SymbolLayer
 private const val MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
 
 @Composable
-internal fun stationMapUsesDarkStyle(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+internal fun mapUsesDarkStyle(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
+/** Updates the basemap on the existing map, preserving its camera and gestures. */
 @Composable
-internal fun rememberStationMapStyle(map: MapLibreMap?, dark: Boolean): Style? {
+internal fun rememberMapStyle(map: MapLibreMap?, dark: Boolean = mapUsesDarkStyle()): Style? {
     var style by remember(map, dark) { mutableStateOf<Style?>(null) }
     DisposableEffect(map, dark) {
         var active = true
         val uri = if (dark) MAP_STYLE_DARK else MAP_STYLE_LIGHT
         map?.setStyle(Style.Builder().fromUri(uri)) { loaded ->
             if (active) {
-                applyStationMapContrast(loaded, dark)
+                applyBasemapContrast(loaded, dark)
                 style = loaded
             }
         }
@@ -38,7 +38,7 @@ internal fun rememberStationMapStyle(map: MapLibreMap?, dark: Boolean): Style? {
     return style
 }
 
-private fun applyStationMapContrast(style: Style, dark: Boolean) {
+private fun applyBasemapContrast(style: Style, dark: Boolean) {
     // Recolor the provider's existing features. Keep its geometry, filters and zoom rules.
     if (dark) {
         style.getLayerAs<FillLayer>("water")

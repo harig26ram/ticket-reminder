@@ -11,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ticketreminder.ui.newtrip.JourneyDateCard
-import com.ticketreminder.ui.theme.GlassAlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.ticketreminder.core.BookingConfirmation
@@ -48,7 +47,7 @@ internal fun BookingReview(
     val selected = candidates.find { it.id == routeId }
     val existing = trips.find { it.routeId == routeId && it.journeyDate == date }
     val scope = rememberCoroutineScope()
-    GlassAlertDialog(
+    AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text("Review booking") },
         text = {
