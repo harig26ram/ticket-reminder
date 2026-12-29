@@ -191,6 +191,37 @@ class RailRadarSourceTest {
 
         val result = source.getSchedule("12919")
         assertTrue("Expected failure for empty route", result.isFailure)
+        assertEquals(TimetableProblem.INVALID.userMessage, result.exceptionOrNull()?.timetableMessage())
+    }
+
+    @Test
+    fun getSchedule_classifiesProviderFailuresWithoutRetrying() = runBlocking {
+        val failures = mapOf(
+            401 to TimetableProblem.ACCESS_DENIED,
+            404 to TimetableProblem.MISSING,
+            429 to TimetableProblem.RATE_LIMITED,
+        )
+        failures.forEach { (code, problem) ->
+            server.enqueue(MockResponse().setResponseCode(code))
+            val result = source.getSchedule("20602")
+            assertEquals(problem.userMessage, result.exceptionOrNull()?.timetableMessage())
+        }
+        assertEquals(failures.size, server.requestCount)
+    }
+
+    @Test
+    fun getSchedule_distinguishesOfflineFromTimeout() = runBlocking {
+        val failures = listOf(
+            java.net.UnknownHostException() to TimetableProblem.OFFLINE,
+            java.net.SocketTimeoutException() to TimetableProblem.TIMED_OUT,
+        )
+        for ((error, problem) in failures) {
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor { throw error }.build()
+            val unreachable = RailRadarFallbackSource(client, json, server.url("/").toString(), "test-api-key")
+            val result = unreachable.getSchedule("20602")
+            assertEquals(problem.userMessage, result.exceptionOrNull()?.timetableMessage())
+        }
+        assertEquals(0, server.requestCount)
     }
 
     // --- Fixture C: HTTP 500 ---

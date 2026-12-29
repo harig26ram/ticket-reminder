@@ -42,7 +42,7 @@ class RailRadarFallbackSource(
 
     override suspend fun getSchedule(trainNumber: String): Result<TrainSchedule> = withContext(Dispatchers.IO) {
         runCatching {
-            check(apiKey.isNotBlank()) { "Timetable unavailable. Check your connection and retry." }
+            if (apiKey.isBlank()) throw TimetableFailure(TimetableProblem.ACCESS_DENIED)
             val url = baseUrl.toHttpUrl().newBuilder()
                 .addPathSegment(trainNumber)
                 .addQueryParameter("haltsOnly", "true")
@@ -57,10 +57,10 @@ class RailRadarFallbackSource(
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    throw IllegalStateException("RailRadar HTTP ${response.code}")
+                    throw timetableHttpFailure(response.code)
                 }
                 val body = response.body?.string()
-                    ?: throw IllegalStateException("Empty RailRadar response body")
+                    ?: throw TimetableFailure(TimetableProblem.INVALID)
                 parseSchedule(trainNumber, body)
             }
         }
@@ -92,11 +92,11 @@ class RailRadarFallbackSource(
         val obj = json.decodeFromString<RailRadarResponse>(jsonBody)
 
         if (!obj.success) {
-            throw IllegalStateException("RailRadar API error: success=false")
+            throw TimetableFailure(TimetableProblem.UNAVAILABLE)
         }
 
         val route = obj.data?.route
-            ?: throw IllegalStateException("Missing route in RailRadar response")
+            ?: throw TimetableFailure(TimetableProblem.INVALID)
 
         val stops = route
             .filter { it.isHalt }
@@ -118,7 +118,7 @@ class RailRadarFallbackSource(
                     platform = halt.platform?.takeIf { it.isNotBlank() },
                 )
             }
-            .also { if (it.size < 2) throw IllegalStateException("Too few halts for $trainNumber") }
+            .also { if (it.size < 2) throw TimetableFailure(TimetableProblem.INVALID) }
 
         return TrainSchedule(trainNumber = trainNumber, stops = stops)
     }

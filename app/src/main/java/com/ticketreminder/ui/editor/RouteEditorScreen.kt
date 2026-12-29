@@ -94,6 +94,7 @@ import com.ticketreminder.data.AppDao
 import com.ticketreminder.data.Route
 import com.ticketreminder.data.TrainSummary
 import com.ticketreminder.datasource.TrainDataSource
+import com.ticketreminder.datasource.timetableMessage
 import com.ticketreminder.ui.theme.GlassCard
 import com.ticketreminder.ui.theme.GlassSurface
 import com.ticketreminder.ui.theme.MotionEasing
@@ -351,8 +352,7 @@ fun RouteEditorScreen(
             },
             onFailure = { error ->
                 scheduleState = ScheduleLoadState.ERROR
-                scheduleError = error.message?.takeIf { it.isNotBlank() }
-                    ?: "Timetable service unavailable"
+                scheduleError = error.timetableMessage()
             },
         )
     }

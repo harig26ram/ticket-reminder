@@ -58,12 +58,12 @@ class ErailScheduleSource(
         runCatching {
             // Step 1: Get trainId from getTrains.aspx
             val trainId = fetchTrainId(trainNumber)
-                ?: throw IllegalStateException("No trainId found for $trainNumber")
+                ?: throw TimetableFailure(TimetableProblem.MISSING)
 
             // Step 2: Fetch TRAINROUTE and parse stops
             val stops = fetchRoute(trainId)
                 .filter { it.arr != null || it.dep != null } // keep only halting stops
-                .also { if (it.size < 2) throw IllegalStateException("Too few stops for $trainNumber") }
+                .also { if (it.size < 2) throw TimetableFailure(TimetableProblem.INVALID) }
 
             TrainSchedule(trainNumber = trainNumber, stops = stops)
         }
@@ -89,8 +89,8 @@ class ErailScheduleSource(
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext null
-            val body = response.body?.string() ?: return@withContext null
+            if (!response.isSuccessful) throw timetableHttpFailure(response.code)
+            val body = response.body?.string() ?: throw TimetableFailure(TimetableProblem.INVALID)
             parseTrainId(body, trainNumber)
         }
     }
@@ -124,8 +124,8 @@ class ErailScheduleSource(
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("TRAINROUTE HTTP ${response.code}")
-            val body = response.body?.string() ?: throw IllegalStateException("Empty TRAINROUTE body")
+            if (!response.isSuccessful) throw timetableHttpFailure(response.code)
+            val body = response.body?.string() ?: throw TimetableFailure(TimetableProblem.INVALID)
             parseRoute(body)
         }
     }
