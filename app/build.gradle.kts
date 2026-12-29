@@ -38,8 +38,8 @@ android {
         applicationId = "com.ticketreminder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.2.10"
+        versionCode = 14
+        versionName = "1.2.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GITHUB_REPO", "\"harig26ram/ticket-reminder\"")
         // Only APKs built with -PtestUpdates=true opt in to previews by default.
