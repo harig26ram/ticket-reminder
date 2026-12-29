@@ -126,6 +126,22 @@ class DaoTest {
     }
 
     @Test
+    fun stationSearchMatchesRegionAndTreatsWildcardsAsText() = runBlocking {
+        val dao = db.catalogDao()
+        dao.insertStations(
+            listOf(
+                StationSummary("MDU", "Madurai Jn", "SR", "Tamil Nadu"),
+                StationSummary("MAS", "Mgr Chennai Ctr", "SR", "Tamil Nadu"),
+                StationSummary("NDLS", "New Delhi", "NR", "Delhi"),
+            ),
+        )
+
+        assertEquals(setOf("MAS", "MDU"), dao.searchStations("Tamil Nadu").map { it.code }.toSet())
+        assertEquals(listOf("MDU"), dao.searchStations("mdu").map { it.code })
+        assertTrue(dao.searchStations("%").isEmpty())
+    }
+
+    @Test
     fun stationCoordinateQueries_splitStationsAndCountWithCoordinates() = runBlocking {
         val dao = db.catalogDao()
         dao.insertStations(

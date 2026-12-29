@@ -2,7 +2,6 @@
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -50,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.ticketreminder.data.StationSummary
 import com.ticketreminder.ui.maps.MapLibreMapView
 import com.ticketreminder.ui.maps.pointFeature
@@ -113,7 +113,7 @@ fun StationDetailScreen(
                         if (station.hasCoordinates) {
                             IconButton(onClick = {
                                 val destination = "${station.lat},${station.lng}"
-                                val uri = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+                                val uri = "https://www.google.com/maps/dir/".toUri().buildUpon()
                                     .appendQueryParameter("api", "1")
                                     .appendQueryParameter("destination", destination)
                                     .build()

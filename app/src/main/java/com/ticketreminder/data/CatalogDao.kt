@@ -28,23 +28,30 @@ interface CatalogDao {
     @Query("SELECT * FROM station_summary WHERE UPPER(code) = UPPER(:code) LIMIT 1")
     suspend fun stationByCode(code: String): StationSummary?
 
-    /**
-     * Search stations by code prefix or name substring.
-     */
+    /** Treat punctuation literally when searching by code, name or region. */
+    suspend fun searchStations(q: String, limit: Int = 50): List<StationSummary> {
+        val query = q.trim()
+        val escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return searchStationRows(query, escaped, limit)
+    }
+
     @Query(
         """
         SELECT * FROM station_summary
-        WHERE code LIKE :q || '%' ESCAPE '\'
-           OR name LIKE '%' || :q || '%' ESCAPE '\'
-        ORDER BY 
-            CASE WHEN UPPER(code) = UPPER(:q) THEN 0
-                 WHEN code LIKE :q || '%' ESCAPE '\' THEN 1
-                 ELSE 2 END,
+        WHERE code LIKE :escaped || '%' ESCAPE '\'
+           OR name LIKE '%' || :escaped || '%' ESCAPE '\'
+           OR state LIKE '%' || :escaped || '%' ESCAPE '\'
+        ORDER BY
+            CASE WHEN UPPER(code) = UPPER(:query) THEN 0
+                 WHEN code LIKE :escaped || '%' ESCAPE '\' THEN 1
+                 WHEN name LIKE :escaped || '%' ESCAPE '\' THEN 2
+                 WHEN name LIKE '%' || :escaped || '%' ESCAPE '\' THEN 3
+                 ELSE 4 END,
             name
         LIMIT :limit
         """
     )
-    suspend fun searchStations(q: String, limit: Int = 50): List<StationSummary>
+    suspend fun searchStationRows(query: String, escaped: String, limit: Int): List<StationSummary>
 
     @Query("SELECT * FROM station_summary ORDER BY name LIMIT :limit")
     suspend fun listStations(limit: Int = 100): List<StationSummary>
