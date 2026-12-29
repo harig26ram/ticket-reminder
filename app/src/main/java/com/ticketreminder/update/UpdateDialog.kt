@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Update dialog showing version, release notes, and download progress.
@@ -43,7 +44,7 @@ fun UpdateDialog(
 ) {
     val info = state.updateInfo ?: return
 
-    val percent = ((state.downloadProgress ?: 0f).coerceIn(0f, 1f) * 100).toInt()
+    val percent = ((state.downloadProgress ?: 0f).coerceIn(0f, 1f) * 100).roundToInt()
     val progress by animateFloatAsState(percent / 100f, tween(MotionShort, easing = MotionEasing),
         label = "Download progress")
     GlassAlertDialog(
@@ -82,7 +83,7 @@ fun UpdateDialog(
                         }
                         Text(
                             text = when (percent) {
-                                0 -> "Connecting to GitHub…"
+                                0 -> "Downloading from GitHub…"
                                 100 -> "Verifying update…"
                                 else -> "Downloading · $percent%"
                             },

@@ -6,8 +6,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
+import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
@@ -47,20 +49,27 @@ class UpdateChecker(
     client: OkHttpClient,
     private val json: Json,
     private val repo: String,
+    cache: Cache? = null,
 ) {
     /** Dedicated client with shorter timeout for fast-fail on launch check. */
     private val checkClient = client.newBuilder()
+        .cache(cache)
         .followSslRedirects(false)
         .callTimeout(15, TimeUnit.SECONDS)
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
 
-    suspend fun checkForUpdate(currentVersion: String, includeTests: Boolean): UpdateCheckResult =
+    suspend fun checkForUpdate(
+        currentVersion: String,
+        includeTests: Boolean,
+        refresh: Boolean = false,
+    ): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url("https://api.github.com/repos/$repo/releases")
                 .header("Accept", "application/vnd.github+json")
+                .apply { if (refresh) cacheControl(REVALIDATE) }
                 .build()
             try {
                 checkClient.newCall(request).execute().use { response ->
@@ -140,5 +149,7 @@ class UpdateChecker(
     }
     private companion object {
         val VERSION = Regex("""[0-9]{1,9}(?:\.[0-9]{1,9})*""")
+        // Keep cached validators available for a conditional manual request.
+        val REVALIDATE = CacheControl.Builder().maxAge(0, TimeUnit.SECONDS).build()
     }
 }

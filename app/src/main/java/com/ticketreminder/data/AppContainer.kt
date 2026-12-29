@@ -1,5 +1,6 @@
 package com.ticketreminder.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.preference.PreferenceManager
@@ -15,6 +16,7 @@ import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
 import com.ticketreminder.update.UpdateChecker
 import com.ticketreminder.update.UpdateCoordinator
+import java.io.File
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 
 /**
@@ -87,20 +90,10 @@ class AppContainer(context: Context) {
     /** Json for kotlinx.serialization (ignore unknown keys for forward compat). */
     val json: Json = Json { ignoreUnknownKeys = true }
 
-    /** Update checker: fetches latest GitHub Release for auto-update. */
-    val updateChecker: UpdateChecker = UpdateChecker(
-        client = httpClient,
-        json = json,
-        repo = com.ticketreminder.BuildConfig.GITHUB_REPO,
-    )
-
-    /** Update coordinator: manages check → dialog → download → install flow. */
-    val updateCoordinator: UpdateCoordinator = UpdateCoordinator(
-        context = appContext,
-        checker = updateChecker,
-        prefs = prefs,
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-    )
+    /** The updater keeps its progress when an Activity is recreated. */
+    val updateCoordinator: UpdateCoordinator by lazy {
+        processUpdateCoordinator(appContext, httpClient, json, prefs)
+    }
 
     /** Primary schedule source: erail.in (HTML/JSON-ish two-step flow). */
     private val erailSource: TrainDataSource = ErailScheduleSource(httpClient, json)
@@ -172,6 +165,29 @@ class AppContainer(context: Context) {
     companion object {
         const val ASSET_TRAINS = "trains.json"
         const val ASSET_STATIONS = "stations.json"
+
+        // The process-owned updater only holds the application context.
+        @SuppressLint("StaticFieldLeak")
+        private var updater: UpdateCoordinator? = null
+
+        // Keep one download coordinator and one owner of the HTTP cache per app process.
+        @Synchronized
+        private fun processUpdateCoordinator(
+            context: Context,
+            client: OkHttpClient,
+            json: Json,
+            prefs: SharedPreferences,
+        ): UpdateCoordinator = updater ?: UpdateCoordinator(
+            context = context.applicationContext,
+            checker = UpdateChecker(
+                client = client,
+                json = json,
+                repo = com.ticketreminder.BuildConfig.GITHUB_REPO,
+                cache = Cache(File(context.cacheDir, "release-metadata"), 2L * 1024 * 1024),
+            ),
+            prefs = prefs,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        ).also { updater = it }
 
         /** Tolerates future asset-shape additions without crashing cold start. */
         internal val CatalogJson: Json = Json { ignoreUnknownKeys = true }

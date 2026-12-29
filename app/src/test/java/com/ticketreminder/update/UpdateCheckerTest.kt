@@ -2,15 +2,23 @@ package com.ticketreminder.update
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class UpdateCheckerTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private val download = "https://github.com/example/reminder/releases/download/v1.10.0"
     private val apk = """{"name":"app-release.apk","browser_download_url":"$download/app-release.apk"}"""
     private val debug = """{"name":"app-debug.apk","browser_download_url":"$download/app-debug.apk"}"""
@@ -44,6 +52,43 @@ class UpdateCheckerTest {
         }.build()
         return UpdateChecker(client, Json { ignoreUnknownKeys = true }, "example/reminder")
             .checkForUpdate(current, includeTests)
+    }
+
+    @Test
+    fun reusesFreshReleaseMetadataAcrossChecksAndRevalidatesOnDemand() = runBlocking {
+        MockWebServer().use { server ->
+            val etag = "\"release-list-1\""
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Cache-Control", "public, max-age=300")
+                    .setHeader("ETag", etag)
+                    .setBody("[${release()}]"),
+            )
+            server.enqueue(MockResponse().setResponseCode(304))
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                val localUrl = server.url(request.url.encodedPath)
+                chain.proceed(request.newBuilder().url(localUrl).build())
+            }.build()
+            val json = Json { ignoreUnknownKeys = true }
+            val directory = tempFolder.newFolder("release-metadata")
+            Cache(directory, 1024 * 1024L).use { cache ->
+                val checker = UpdateChecker(client, json, "example/reminder", cache)
+                assertEquals("v1.10.0", checker.checkForUpdate("1.2.2", false).update?.tag)
+            }
+            Cache(directory, 1024 * 1024L).use { cache ->
+                val checker = UpdateChecker(client, json, "example/reminder", cache)
+                assertEquals("v1.10.0", checker.checkForUpdate("1.2.2", false).update?.tag)
+                assertEquals(1, server.requestCount)
+
+                assertEquals("v1.10.0", checker.checkForUpdate("1.2.2", false, refresh = true).update?.tag)
+                assertEquals(2, server.requestCount)
+                server.takeRequest()
+                val refresh = server.takeRequest()
+                assertEquals("max-age=0", refresh.getHeader("Cache-Control"))
+                assertEquals(etag, refresh.getHeader("If-None-Match"))
+            }
+        }
     }
 
     @Test
