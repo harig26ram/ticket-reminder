@@ -466,6 +466,7 @@ internal fun AppNavHost(
                     tripId = tripId,
                     onBack = { navController.popBackStack() },
                     onTrack = { navController.navigate("liveTracking/$tripId") },
+                    bookingPrefs = prefs,
                     appDao = appDao,
                     clock = clock,
                 )

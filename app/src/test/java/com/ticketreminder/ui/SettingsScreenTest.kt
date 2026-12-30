@@ -4,18 +4,18 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.ui.booking.BookingDestination
+import com.ticketreminder.ui.booking.bookingDestination
 import com.ticketreminder.ui.settings.SettingsScreen
 import com.ticketreminder.update.UpdateChecker
 import com.ticketreminder.update.UpdateCoordinator
@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import kotlinx.serialization.json.Json
 import org.junit.Before
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,6 +104,23 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Updates").performClick()
         composeRule.onNodeWithText("Check for updates").assertIsDisplayed()
         composeRule.runOnIdle { org.junit.Assert.assertEquals("DARK", mode.value) }
+    }
+
+    @Test
+    fun bookingDestinationDefaultsToAskAndSavesChanges() {
+        composeRule.setContent {
+            SettingsScreen(
+                onBack = {}, permissionGate = grantedPermissionGate, prefs = testPrefs,
+                updateCoordinator = testUpdateCoordinator,
+            )
+        }
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Ask each time"))
+        composeRule.onNodeWithText("Ask each time").assertIsSelected()
+        composeRule.onNodeWithText("RailOne").performClick().assertIsSelected()
+        composeRule.runOnIdle { assertEquals(BookingDestination.RAIL_ONE, testPrefs.bookingDestination()) }
+        composeRule.onNodeWithText("Browser").performClick().assertIsSelected()
+        composeRule.runOnIdle { assertEquals(BookingDestination.BROWSER, testPrefs.bookingDestination()) }
     }
 
     @Test
@@ -212,8 +230,7 @@ class SettingsScreenTest {
             }
         }
 
-        // Verify about section (scrolled into view — the About row is below the fold)
-        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Chart rule: Railway Board Dec-2025 (Current)"))
         composeRule.onNodeWithText("About").assertIsDisplayed()
         composeRule.onNodeWithText("Unofficial data sources; always confirm on IRCTC.").assertIsDisplayed()
         composeRule.onNodeWithText("Chart rule: Railway Board Dec-2025 (Current)").assertIsDisplayed()

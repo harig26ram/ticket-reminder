@@ -53,6 +53,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.ChartRuleVersion
 import com.ticketreminder.scheduling.PermissionGate
+import com.ticketreminder.ui.booking.BookingDestination
+import com.ticketreminder.ui.booking.bookingDestination
+import com.ticketreminder.ui.booking.setBookingDestination
 import com.ticketreminder.update.UpdateCoordinator
 
 /**
@@ -73,6 +76,7 @@ fun SettingsScreen(
     onThemeModeChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var bookingDestination by remember(prefs) { mutableStateOf(prefs.bookingDestination()) }
 
     // Chart rule version preference key
     val CHART_RULE_KEY = "chart_rule_version"
@@ -107,7 +111,7 @@ fun SettingsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Text("Settings", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = { scope.launch { list.animateScrollToItem(5) } }) {
+                TextButton(onClick = { scope.launch { list.animateScrollToItem(6) } }) {
                     Text("Updates")
                 }
             }
@@ -207,6 +211,35 @@ fun SettingsScreen(
                                     ),
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Booking destination", style = MaterialTheme.typography.titleMedium)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        BookingDestination.entries.forEachIndexed { index, destination ->
+                            SegmentedButton(
+                                selected = bookingDestination == destination,
+                                onClick = {
+                                    bookingDestination = destination
+                                    prefs.setBookingDestination(destination)
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, BookingDestination.entries.size),
+                                icon = {},
+                            ) { Text(destination.label) }
                         }
                     }
                 }

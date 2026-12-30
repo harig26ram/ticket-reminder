@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.ticketreminder.core.AlertState
@@ -139,6 +140,22 @@ class TripDetailScreenTest {
     }
 
     @Test
+    fun bookNowOffersTheWebsiteAndPlayStoreWhenRailOneIsUnavailable() {
+        val r = route(1L, draft(1L))
+        val t = trip(1, 1L, LocalDate.of(2026, 3, 21))
+        composeRule.setContent {
+            TripDetailScreen(1L, {}, appDao = TestDao(t, r), clock = clockAt("2026-01-01", "10:00"))
+        }
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Book now"))
+        composeRule.onAllNodes(hasText("Book now"))[0].performClick()
+
+        composeRule.onNodeWithText("RailOne is unavailable", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Get RailOne").assertIsDisplayed()
+        composeRule.onNodeWithText("Open website").assertIsDisplayed()
+    }
+
+    @Test
     fun `TripDetailScreen_shows4CardsWithCountdownsForPendingReminders`() {
         // Journey: 2026-03-21, Clock: 2026-01-01 10:00 IST
         // ARP: 2026-01-19 09:00 (D-61)
@@ -184,8 +201,7 @@ class TripDetailScreenTest {
         // Verify state badges show PENDING (one per composed card)
         composeRule.onAllNodes(hasText("PENDING", substring = true))[0].assertIsDisplayed()
 
-        // Verify Open IRCTC button exists
-        composeRule.onAllNodes(hasText("Open IRCTC", substring = true))[0].assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Book now"))[0].assertIsDisplayed()
 
         // Scroll down so the CHART card and journey summary card compose into view
         composeRule.onRoot().performTouchInput { swipeUp() }
@@ -256,7 +272,7 @@ class TripDetailScreenTest {
         composeRule.onAllNodes(hasText("SKIPPED", substring = true))[0].assertExists()
 
         // Even when reminders have passed, the booking site remains accessible.
-        composeRule.onAllNodes(hasText("Open IRCTC", substring = true))[0].assertExists()
+        composeRule.onAllNodes(hasText("Book now"))[0].assertExists()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.ticketreminder.ui.detail
 
+import android.content.SharedPreferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -63,7 +64,7 @@ import com.ticketreminder.data.Trip
 import com.ticketreminder.ui.toDraft
 import com.ticketreminder.ui.newtrip.ReminderPermissions
 import com.ticketreminder.ui.booking.BookingStatusField
-import com.ticketreminder.ui.booking.openBookingLink
+import com.ticketreminder.ui.booking.rememberOpenBooking
 import com.ticketreminder.ui.booking.openPnrEnquiry
 import androidx.compose.material3.Card
 import com.ticketreminder.ui.theme.MotionEasing
@@ -82,7 +83,7 @@ import java.util.concurrent.TimeUnit
  * Shows: type icon, formatted fireAt (IST), live countdown ("Alert in 2h 14m"
  * ticked every second; past ones show "passed"), state badge from DB
  * (PENDING/SCHEDULED/FIRED/SKIPPED — FIRED dimmed + checkmark, SKIPPED dimmed
- * + explanation), primary button "Open IRCTC" (deep link from Reminder).
+ * + explanation), and a "Book now" button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +95,9 @@ fun TripDetailScreen(
     clock: Clock,
     initialTrip: Trip? = null,
     initialRoute: Route? = null,
+    bookingPrefs: SharedPreferences? = null,
 ) {
+    val openBooking = rememberOpenBooking(bookingPrefs)
     val context = LocalContext.current
 
     val trip = remember(tripId) { mutableStateOf(initialTrip) }
@@ -263,7 +266,7 @@ fun TripDetailScreen(
                     label = label,
                     explanation = explanation,
                     dateTimeFormatter = dateTimeFormatter,
-                    onOpenIrctc = { openBookingLink(context, reminder.deepLink) },
+                    onOpenIrctc = { openBooking(reminder.deepLink) },
                     clock = clock,
                     modifier = Modifier.animateItem(),
                 )
@@ -418,7 +421,7 @@ fun TripDetailCard(
                 }
             }
 
-            // Open IRCTC button
+            // Book now button
             Button(
                 onClick = onOpenIrctc,
                 modifier = Modifier
@@ -432,7 +435,7 @@ fun TripDetailCard(
                 ) {
                     Icon(Icons.Default.OpenInBrowser, contentDescription = "Open", modifier = Modifier.size(18.dp))
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open IRCTC", style = MaterialTheme.typography.labelLarge)
+                    Text("Book now", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

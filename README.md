@@ -71,7 +71,7 @@ Open **Reminders** to see upcoming alerts grouped by journey date. Green circles
 
 Tap the bell in **Reminders**, or open **Settings → Notification Settings**, to choose a booking or Tatkal alert tone in Android’s sound settings. If Android hides the Sound option, enable that notification category and choose **Alerting**.
 
-Under **Track → Your trips**, choose **View reminders** to see alert status. **Check PNR** opens the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
+Under **Track → Your trips**, choose **View reminders** to see alert status. **Book now** opens the booking destination selected under **Settings → Booking destination**. Choose **Ask each time**, **RailOne**, or **Browser**. If RailOne is unavailable, you can open its Google Play listing or the IRCTC website. You complete the booking in the chosen app or browser. If both timetable providers are unavailable, the editor can show a previously saved timetable for the same train. Check for schedule changes before relying on it.
 
 ## Track and import bookings
 
