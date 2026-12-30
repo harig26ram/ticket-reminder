@@ -94,7 +94,7 @@ With approved access, offer an opt-in per journey. Keep provider credentials on 
 
 ### Train maps
 
-Open **Track → Train radar** and zoom in to see train numbers. Tap a marker to select the train. Reported markers move between recent updates as new positions arrive. In a trip's live map, **Zoom to train** centers the map on the latest available position. Both maps follow the app's appearance setting. The radar distinguishes reported positions from estimates, and the feed update time shows how recent the radar data is. Individual tracking can use [Loko's train status feed](https://loko.devh.in/docs/live-train-status).
+Open **Track → Train radar** and zoom in to see train numbers. Tap a marker to select the train. Express and Rajdhani markers show a 3D locomotive and coach inspired by Indian Railways rolling stock. Reported markers move between recent updates as new positions arrive. In a trip's live map, **Zoom to train** centers the map on the latest available position. Both maps follow the app's appearance setting. The radar distinguishes reported positions from estimates, and the feed update time shows how recent the radar data is. Individual tracking can use [Loko's train status feed](https://loko.devh.in/docs/live-train-status).
 
 For **Quick track**, enter the date the train left its first station in IST. For a train that started on 29 December 2026 and is still moving after midnight, use **29/12/2026** or **2026-12-29**. A failed refresh keeps the last report visible with its position time.
 

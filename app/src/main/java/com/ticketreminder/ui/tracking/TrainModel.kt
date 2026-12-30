@@ -1,6 +1,7 @@
 package com.ticketreminder.ui.tracking
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -9,7 +10,10 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
+import com.ticketreminder.R
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import kotlin.math.cos
@@ -23,8 +27,24 @@ internal suspend fun animateTrainEntry(onScale: (Float) -> Unit) {
 
 @Composable
 internal fun TrainModelImage(map: MapLibreMap?, style: Style?, image: String, livery: TrainLivery) {
-    DisposableEffect(map, style, image, livery) {
+    val resources = LocalContext.current.resources
+    val sprite = remember(resources, livery) {
+        val asset = when (livery) {
+            TrainLivery.EXPRESS -> R.drawable.map_train_express
+            TrainLivery.RAJDHANI -> R.drawable.map_train_rajdhani
+            else -> null
+        }
+        asset?.let {
+            BitmapFactory.decodeResource(resources, it, BitmapFactory.Options().apply { inScaled = false })
+                ?.apply { density = DisplayMetrics.DENSITY_XXXHIGH }
+        }
+    }
+    DisposableEffect(map, style, image, livery, sprite) {
         if (map == null || style == null) return@DisposableEffect onDispose {}
+        if (sprite != null) {
+            style.addImage(image, sprite)
+            return@DisposableEffect onDispose {}
+        }
         // Reuse projections while tilting instead of drawing a fresh bitmap each frame.
         val projections = mutableMapOf<Int, Bitmap>()
         var previous = -1
