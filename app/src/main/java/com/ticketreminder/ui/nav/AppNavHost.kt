@@ -61,6 +61,7 @@ import com.ticketreminder.ui.booking.BookingImportHost
 import com.ticketreminder.ui.booking.PnrLookupDialog
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.Route
+import com.ticketreminder.datasource.LokoRunDaysSource
 import com.ticketreminder.datasource.TrainDataSource
 import com.ticketreminder.scheduling.ExactAlarmScheduler
 import com.ticketreminder.scheduling.PermissionGate
@@ -370,6 +371,7 @@ internal fun AppNavHost(
                 val recentTrains = remember {
                     prefs.getString("recent_tracked_trains", "")?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList()
                 }
+                val runDaysSource = remember(container.httpClient) { LokoRunDaysSource(container.httpClient) }
 
                 TrackingListScreen(
                     today = clock.trackingDay(),
@@ -378,6 +380,7 @@ internal fun AppNavHost(
                     appDao = appDao,
                     onAddBooking = { shares.open(BookingShare(BookingConfirmation(null, null, null)), scanner::read) },
                     onCheckPnr = { showPnrLookup = true },
+                    loadRunDays = runDaysSource::weekdays,
                     onImportBooking = { filePicker.launch(ticketFileTypes) },
                     recentTrains = recentTrains,
                     onOpenRadar = { navController.navigate("trainRadar") },

@@ -10,6 +10,7 @@ import com.ticketreminder.takeBookingShare
 import com.ticketreminder.ui.booking.BookingReview
 import com.ticketreminder.ui.detail.TripDetailScreen
 import com.ticketreminder.ui.tracking.TrackingListScreen
+import com.ticketreminder.ui.tracking.trackingDateLabel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -136,5 +138,32 @@ class BookingFlowTest {
         list.performScrollToNode(hasText("View reminders"))
         ui.onNodeWithText("View reminders").performClick()
         assertEquals(15L, viewed)
+    }
+
+    @Test fun quickTrackOnlyOffersPastAndCurrentScheduledDepartures() {
+        val today = LocalDate.of(2026, 12, 30)
+        val departure = today.minusDays(1)
+        var tracked: Pair<String, String>? = null
+        ui.setContent {
+            TrackingListScreen(
+                today = today, routes = emptyList(), trips = emptyList(), appDao = db.appDao(),
+                onAddBooking = {}, onImportBooking = {}, onOpenRadar = {},
+                onViewTrip = {}, onTrackTrip = {}, onAddTrip = {},
+                onTrackTrain = { number, startDate -> tracked = number to startDate },
+                loadRunDays = { number ->
+                    assertEquals("20602", number)
+                    setOf(DayOfWeek.TUESDAY)
+                },
+            )
+        }
+        ui.onNodeWithText("Track live").assertIsNotEnabled()
+        ui.onNodeWithText("Train number").performTextInput("20602")
+        ui.onNodeWithText("Choose train start date").performClick()
+        ui.onNodeWithText(today.format(trackingDateLabel)).assertDoesNotExist()
+        ui.onNodeWithText(departure.format(trackingDateLabel)).performClick()
+        ui.onNodeWithText("Track live").performClick()
+        ui.runOnIdle { assertEquals("20602" to "2026-12-29", tracked) }
+        ui.onNodeWithText("Train number").performTextReplacement("12625")
+        ui.onNodeWithText("Track live").assertIsNotEnabled()
     }
 }

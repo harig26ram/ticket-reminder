@@ -34,6 +34,7 @@ import com.ticketreminder.ui.booking.openPnrEnquiry
 import com.ticketreminder.ui.theme.MotionEasing
 import com.ticketreminder.ui.theme.MotionMedium
 import com.ticketreminder.ui.theme.surfacePanel
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
@@ -74,23 +75,50 @@ fun TrackingListScreen(
     onAddTrip: () -> Unit,
     modifier: Modifier = Modifier,
     onCheckPnr: (() -> Unit)? = null,
+    loadRunDays: suspend (String) -> Set<DayOfWeek>? = { null },
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var trainNumber by rememberSaveable { mutableStateOf("") }
-    var editedDate by rememberSaveable { mutableStateOf<String?>(null) }
-    val journeyDate = editedDate ?: today.toString()
-    var trainError by rememberSaveable { mutableStateOf(false) }
-    var dateError by rememberSaveable { mutableStateOf(false) }
+    var startDateText by rememberSaveable(trainNumber) { mutableStateOf<String?>(null) }
+    var showDatePicker by remember(trainNumber) { mutableStateOf(false) }
+    var runDays by remember(trainNumber) { mutableStateOf<Set<DayOfWeek>?>(null) }
+    var lookupComplete by remember(trainNumber) { mutableStateOf(false) }
+    var retry by remember(trainNumber) { mutableIntStateOf(0) }
+    val validNumber = trainNumber.length in 4..6 && trainNumber.all { it in '0'..'9' }
+    val startDate = startDateText?.let(::parseTrainStartDate)?.takeIf { date ->
+        date <= today && runDays?.contains(date.dayOfWeek) != false
+    }
 
-    fun track() {
-        trainError = trainNumber.length < 4
-        val departureDate = parseTrainStartDate(journeyDate)
-        dateError = departureDate == null
-        if (!trainError && departureDate != null) {
-            focus.clearFocus()
-            onTrackTrain(trainNumber, departureDate.toString())
+    fun openDatePicker() {
+        if (!validNumber) return
+        focus.clearFocus()
+        lookupComplete = runDays != null
+        showDatePicker = true
+    }
+
+    if (showDatePicker) {
+        if (runDays == null) {
+            LaunchedEffect(trainNumber, retry) {
+                runDays = loadRunDays(trainNumber)?.takeIf { it.isNotEmpty() }
+                lookupComplete = true
+            }
         }
+        TrainStartDatePicker(
+            today = today,
+            selected = startDate,
+            weekdays = runDays,
+            loading = !lookupComplete,
+            onRetry = {
+                lookupComplete = false
+                retry++
+            },
+            onSelect = { date ->
+                startDateText = date.toString()
+                showDatePicker = false
+            },
+            onClose = { showDatePicker = false },
+        )
     }
 
     val routeById = remember(routes) { routes.associateBy { it.id } }
@@ -148,40 +176,31 @@ fun TrackingListScreen(
 
                     OutlinedTextField(
                         value = trainNumber,
-                        onValueChange = {
-                            trainNumber = it.filter { c -> c.isDigit() }.take(6)
-                            trainError = false
-                        },
+                        onValueChange = { trainNumber = it.filter { c -> c in '0'..'9' }.take(6) },
                         label = { Text("Train number") },
                         placeholder = { Text("e.g. 12951") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        isError = trainError,
-                        supportingText = {
-                            Text(if (trainError) "Enter a valid train number" else "5-digit train number")
-                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { openDatePicker() }),
                     )
 
-                    OutlinedTextField(
-                        value = journeyDate,
-                        onValueChange = { editedDate = it.trim(); dateError = false },
-                        label = { Text("Train start date") },
-                        placeholder = { Text(today.toString()) },
-                        singleLine = true,
+                    OutlinedButton(
+                        onClick = ::openDatePicker,
+                        enabled = validNumber,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { track() }),
-                        isError = dateError,
-                        supportingText = {
-                            Text(if (dateError) "Enter a date as DD/MM/YYYY or YYYY-MM-DD." else "Date the train left its first station (IST).")
-                        },
-                    )
+                    ) {
+                        Icon(Icons.Filled.CalendarMonth, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(startDate?.format(trackingDateLabel) ?: "Choose train start date")
+                    }
+                    if (startDate != null && runDays != null) LokoAttribution()
 
                     Button(
-                        onClick = ::track,
+                        onClick = { startDate?.let { onTrackTrain(trainNumber, it.toString()) } },
+                        enabled = validNumber && startDate != null,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
@@ -195,7 +214,7 @@ fun TrackingListScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             recentTrains.take(4).forEach { t ->
                                 AssistChip(
-                                    onClick = { trainNumber = t; trainError = false },
+                                    onClick = { trainNumber = t },
                                     label = { Text(t) },
                                 )
                             }
