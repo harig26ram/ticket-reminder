@@ -58,6 +58,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ticketreminder.core.BookingConfirmation
 import com.ticketreminder.ui.booking.BookingImportHost
+import com.ticketreminder.ui.booking.PnrLookupDialog
 import com.ticketreminder.data.AppContainer
 import com.ticketreminder.data.Route
 import com.ticketreminder.datasource.TrainDataSource
@@ -163,6 +164,7 @@ internal fun AppNavHost(
     scanner: TicketScanner,
 ) {
     val navController = rememberNavController()
+    var showPnrLookup by remember { mutableStateOf(false) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) shares.open(BookingShare(null, uri), scanner::read)
     }
@@ -375,6 +377,7 @@ internal fun AppNavHost(
                     trips = trips,
                     appDao = appDao,
                     onAddBooking = { shares.open(BookingShare(BookingConfirmation(null, null, null)), scanner::read) },
+                    onCheckPnr = { showPnrLookup = true },
                     onImportBooking = { filePicker.launch(ticketFileTypes) },
                     recentTrains = recentTrains,
                     onOpenRadar = { navController.navigate("trainRadar") },
@@ -466,6 +469,7 @@ internal fun AppNavHost(
                     tripId = tripId,
                     onBack = { navController.popBackStack() },
                     onTrack = { navController.navigate("liveTracking/$tripId") },
+                    onCheckPnr = { showPnrLookup = true },
                     bookingPrefs = prefs,
                     appDao = appDao,
                     clock = clock,
@@ -580,6 +584,14 @@ internal fun AppNavHost(
                 },
             )
         }
+    } else if (showPnrLookup) {
+        PnrLookupDialog(
+            onDismiss = { showPnrLookup = false },
+            onAddToTrack = { details ->
+                showPnrLookup = false
+                shares.open(BookingShare(details), scanner::read)
+            },
+        )
     } else if (updateState.showDialog && incoming == null) {
         UpdateDialog(
             state = updateState,

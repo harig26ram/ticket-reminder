@@ -86,7 +86,9 @@ The app uses [bundled text recognition](https://developers.google.com/ml-kit/vis
 
 ### Updating PNR status
 
-Use **Check PNR** under **Track → Your trips** or inside a trip. Enter the PNR on the Indian Railways enquiry page to view the booking without uploading a ticket. To save the result in Ticket Reminder, update the trip manually or share a screenshot showing the train, boarding date, class and passenger status. Review the matching trip and save. PNR lookup runs in your browser.
+Use **Check PNR** under **Track → Your trips** or inside a trip. Enter your ten-digit PNR and choose **Look up PNR with Loko** to view the ticket and passenger statuses in the app. Loko says a lookup adds the PNR to its background tracking. You can instead open the [Indian Railways enquiry page](https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.jsp?locale=en) in your browser. [Loko PNR documentation](https://loko.devh.in/docs/pnr-status)
+
+Choose **Add to Track** to review the route, origin departure date and booking status before saving. A ticket’s boarding date can differ from the origin departure date. The saved booking contains trip information and the selected status. Ticket Reminder does not save the PNR or passenger details.
 
 IRCTC lists PNR enquiry in [TIES policy section 2.6](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=2). [Sections 15.1 and 15.2](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=6) require approval and a signed agreement before integration. [Section 15.7](https://contents.irctc.co.in/en/TIES_Policy.pdf#page=7) restricts API sharing. Confirm that background checks, storage and notifications are authorized and obtain the permitted frequency and retention period before enabling automatic tracking.
 

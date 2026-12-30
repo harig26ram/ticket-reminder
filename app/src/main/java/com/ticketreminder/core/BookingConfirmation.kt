@@ -10,6 +10,9 @@ data class BookingConfirmation(
     val journeyDate: LocalDate?,
     val status: BookingStatus?,
     val classCode: String? = null,
+    val boardingDate: LocalDate? = null,
+    val boardingStationCode: String? = null,
+    val destinationStationCode: String? = null,
 )
 
 object BookingConfirmationParser {

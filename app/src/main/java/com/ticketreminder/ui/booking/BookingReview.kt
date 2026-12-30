@@ -35,8 +35,13 @@ internal fun BookingReview(
     val suggested = remember(candidates, details, trips) {
         if (details.trainNumber == null) return@remember null
         val matchingRoutes = candidates.filter { details.classCode == null || details.classCode == it.travelClass.code }
+        val matchingStations = matchingRoutes.filter { route ->
+            (details.boardingStationCode == null || details.boardingStationCode == route.fromStationCode) &&
+                (details.destinationStationCode == null || details.destinationStationCode == route.toStationCode)
+        }
+        val suggestions = matchingStations.ifEmpty { matchingRoutes }
         val onDate = trips.filter { it.journeyDate == details.journeyDate }.mapTo(mutableSetOf()) { it.routeId }
-        matchingRoutes.singleOrNull { it.id in onDate } ?: matchingRoutes.singleOrNull()
+        suggestions.singleOrNull { it.id in onDate } ?: suggestions.singleOrNull()
     }
     var routeId by rememberSaveable { mutableStateOf(suggested?.id) }
     var date by rememberSaveable { mutableStateOf(details.journeyDate) }
@@ -57,6 +62,11 @@ internal fun BookingReview(
                 details.trainNumber?.let {
                     Text("Train $it" + (details.classCode?.let { code -> " · $code" } ?: ""),
                         style = MaterialTheme.typography.titleMedium)
+                }
+                details.boardingDate?.let { boardingDate ->
+                    val boardingStation = details.boardingStationCode?.let { " at $it" }.orEmpty()
+                    val destination = details.destinationStationCode?.let { " → $it" }.orEmpty()
+                    Text("Ticket boarding: $boardingDate$boardingStation$destination", style = MaterialTheme.typography.bodyMedium)
                 }
                 if (candidates.isNotEmpty()) {
                     Box {

@@ -96,6 +96,7 @@ fun TripDetailScreen(
     initialTrip: Trip? = null,
     initialRoute: Route? = null,
     bookingPrefs: SharedPreferences? = null,
+    onCheckPnr: (() -> Unit)? = null,
 ) {
     val openBooking = rememberOpenBooking(bookingPrefs)
     val context = LocalContext.current
@@ -226,7 +227,7 @@ fun TripDetailScreen(
             },
             actions = {
                 TextButton(onClick = {
-                    openPnrEnquiry(context)
+                    onCheckPnr?.invoke() ?: openPnrEnquiry(context)
                 }) { Text("Check PNR") }
             },
         )

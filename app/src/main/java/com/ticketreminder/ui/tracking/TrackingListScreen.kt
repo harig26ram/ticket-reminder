@@ -73,6 +73,7 @@ fun TrackingListScreen(
     onTrackTrain: (trainNumber: String, journeyDate: String) -> Unit,
     onAddTrip: () -> Unit,
     modifier: Modifier = Modifier,
+    onCheckPnr: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -238,16 +239,11 @@ fun TrackingListScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Import PDF or screenshot")
                 }
-                OutlinedButton(onClick = { openPnrEnquiry(context) }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onCheckPnr?.invoke() ?: openPnrEnquiry(context) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Check PNR")
                 }
-                Text(
-                    "Enter your PNR on the Indian Railways website.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Text("You can also share a ticket or PNR status screenshot to Ticket Reminder. Review the details before saving.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
