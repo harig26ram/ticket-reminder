@@ -24,7 +24,13 @@ class LokoTrackingSourceTest {
             "sch_arrival_tm":1798193400,"actual_arrival_tm":1798193700}]}
     """.trimIndent()
 
-    private fun track(body: String, number: String = "01234", date: String = "2026-12-25"): TrackingResult = runBlocking {
+    private fun track(
+        body: String,
+        number: String = "01234",
+        date: String = "2026-12-25",
+        status: Int = 200,
+        catalogUnavailable: Boolean = false,
+    ): TrackingResult = runBlocking {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             assertEquals("POST", request.method)
@@ -33,11 +39,17 @@ class LokoTrackingSourceTest {
             request.body!!.writeTo(buffer)
             assertEquals("""{"train_number":"$number","date":"$date"}""", buffer.readUtf8())
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
-                .code(200).message("OK").body(body.toResponseBody()).build()
+                .code(status).message("OK").body(body.toResponseBody()).build()
         }.build()
-        LokoTrackingSource(client, Json) { code ->
+        val loko = LokoTrackingSource(client, Json) { code ->
+            if (catalogUnavailable) error("Catalog unavailable")
             StationSummary(code, "Station $code", "", lat = 22.5, lng = 88.3)
-        }.track(number, date)
+        }
+        val fallback = object : LiveTrackingSource {
+            override val sourceName = "Unavailable"
+            override suspend fun track(trainNumber: String, journeyDate: String) = TrackingResult.NoData
+        }
+        CompositeTrackingSource(listOf(loko, fallback)).track(number, date)
     }
 
     @Test fun overnightRunUsesOriginDateAndMatchesNextStopBySequence() {
@@ -90,10 +102,23 @@ class LokoTrackingSourceTest {
 
     @Test fun ignoresInvalidAndUnrelatedReports() {
         for (body in listOf(
-            "Access denied", fixture.replace("25-12", "24-12"),
+            fixture.replace("25-12", "24-12"),
             fixture.replace("running\"", "cancelled\""), fixture.replace("running\"", "not_started\""),
-            fixture.replace("lastUpdateIsoDate", "missing"),
         )) assertSame(TrackingResult.NoData, track(body))
+    }
+
+    @Test fun lookupFailureKeepsProviderCoordinatesAndStationCode() {
+        val result = track(fixture, catalogUnavailable = true) as TrackingResult.Success
+        assertEquals("SRC", result.position.currentStationName)
+        assertEquals(22.58, result.position.currentLat, 0.0)
+    }
+
+    @Test fun preservesProviderErrorsWhenFallbackHasNoData() {
+        assertTrue((track("Have a nice day!\nContact Loko for help.") as TrackingResult.Error).message.contains("declined"))
+        assertTrue((track("", status = 429) as TrackingResult.Error).message.contains("limit"))
+        assertTrue((track("", status = 503) as TrackingResult.Error).message.contains("503"))
+        assertTrue(track(fixture.replace("lastUpdateIsoDate", "missing")) is TrackingResult.Error)
+        assertSame(TrackingResult.NoData, track("", status = 404))
     }
 
     @Test fun completedRunHasNoUpcomingStop() {

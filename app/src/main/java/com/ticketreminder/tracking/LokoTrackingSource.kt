@@ -3,6 +3,7 @@ package com.ticketreminder.tracking
 import com.ticketreminder.BuildConfig
 import com.ticketreminder.core.IST
 import com.ticketreminder.data.StationSummary
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -24,11 +25,17 @@ class LokoTrackingSource(
 ) : LiveTrackingSource {
     override val sourceName = "Loko"
 
+    private fun failure(message: String) = TrackingResult.Error(message, userFacing = true)
+
     override suspend fun track(trainNumber: String, journeyDate: String): TrackingResult =
         withContext(Dispatchers.IO) {
             try {
                 val number = trainNumber.trim()
-                val origin = LocalDate.parse(journeyDate.trim())
+                val origin = try {
+                    LocalDate.parse(journeyDate.trim())
+                } catch (_: java.time.format.DateTimeParseException) {
+                    return@withContext TrackingResult.NoData
+                }
                 if (number.isEmpty() || !number.all { it.isDigit() }) return@withContext TrackingResult.NoData
                 val body = buildJsonObject {
                     put("train_number", number)
@@ -41,15 +48,24 @@ class LokoTrackingSource(
                     .post(body.toString().toRequestBody("application/json".toMediaType()))
                     .build()
                 val payload = client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@withContext TrackingResult.NoData
+                    when (response.code) {
+                        404 -> return@withContext TrackingResult.NoData
+                        401, 403 -> return@withContext failure("Loko declined this lookup. Try again later.")
+                        429 -> return@withContext failure("Loko's request limit was reached. Wait a minute before retrying.")
+                    }
+                    if (!response.isSuccessful) return@withContext failure("Loko returned HTTP ${response.code}. Try again later.")
                     response.body?.string().orEmpty()
+                }
+                if (payload.trimStart().startsWith("Have a nice day!", ignoreCase = true)) {
+                    return@withContext failure("Loko declined this lookup. Try again later.")
                 }
                 parse(json.parseToJsonElement(payload).jsonObject, number, origin)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: IOException) {
+                failure("Could not reach Loko. Check your connection and try again.")
             } catch (_: Exception) {
-                // The service may also decline a request with a plain-text HTTP 200.
-                TrackingResult.NoData
+                failure("Could not read Loko's train report. Try again later.")
             }
         }
 
@@ -73,7 +89,14 @@ class LokoTrackingSource(
         if (currentIndex < 0 || (ended && currentIndex != rows.lastIndex)) return TrackingResult.NoData
         val stations = rows.mapIndexed { index, row ->
             val code = row.text("station_code")?.uppercase()?.takeIf { it.isNotBlank() } ?: return TrackingResult.NoData
-            val station = stationLookup(code)
+            val station = try {
+                stationLookup(code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The local catalog only enriches Loko's station codes and coordinates.
+                null
+            }
             val coordinates = row.coordinates() ?: station?.takeIf { it.hasCoordinates }?.let { it.lat to it.lng }
             val departed = row["departed"]?.jsonPrimitive?.booleanOrNull == true ||
                 (index == currentIndex && data["departedCurStn"]?.jsonPrimitive?.booleanOrNull == true)

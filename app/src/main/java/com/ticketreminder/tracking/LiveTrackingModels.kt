@@ -53,7 +53,12 @@ sealed class TrackingResult {
         val stations: List<TrackingStation>,
         val sourceName: String = "Unknown",
     ) : TrackingResult()
-    data class Error(val message: String, val cause: Throwable? = null) : TrackingResult()
+    data class Error(
+        val message: String,
+        val cause: Throwable? = null,
+        /** Only retain messages safe to display, never raw provider or exception text. */
+        val userFacing: Boolean = false,
+    ) : TrackingResult()
     object NoData : TrackingResult()
 }
 
